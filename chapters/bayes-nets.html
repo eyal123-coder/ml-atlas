@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bayesian Networks, אטלס למידת מכונה</title>
+<meta name="description" content="פרק אינטראקטיבי על Bayesian Networks: Bayes Rule, אי-תלות מותנית, CPT והסקה.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%237cc4f5' d='M0 0h18l-6 32H0z'/%3E%3Cpath fill='%23ffc83d' d='M18 0h14v18l-17-2z'/%3E%3Cpath fill='%237fd8b0' d='M15 16l17 2v14H12z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/core.js"></script>
+</head>
+<body data-chapter="bayes-nets">
+<a class="skip" href="#prob">דילוג לתוכן הפרק</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="../index.html">אטלס למידת מכונה</a>
+  <span class="spacer"></span>
+  <a class="hide-s" href="#practice">תרגול</a>
+  <button class="plain" type="button" data-theme-toggle>מצב כהה</button>
+</div></header>
+
+<main>
+<div class="ch-hero" style="background:var(--prob)"><div class="wrap">
+  <h1>Bayesian Networks</h1>
+  <p>האזעקה פועלת. פריצה או רעידת אדמה? לחצו על צמתים כדי לקבוע מה ידוע, וכל שאר ההסתברויות יתעדכנו.</p>
+</div></div>
+
+<section class="lab" id="lab" aria-label="מעבדה"><div class="wrap lab-in">
+  <div>
+    <svg id="net" class="board" viewBox="0 0 1000 640" role="group" aria-label="רשת האזעקה. לחיצה על צומת קובעת ראיה"></svg>
+    <p class="note" style="margin-top:10px">לחיצה על צומת: ידוע שכן, ידוע שלא, לא ידוע. המספר הוא ההסתברות שהאירוע קרה, בהינתן כל הראיות.</p>
+  </div>
+  <div class="controls">
+    <div aria-live="polite"><p>ההסתברות לפריצה</p><p class="verdict figure" id="net-b"></p></div>
+    <p id="net-e" class="say-2"></p>
+    <p class="note" id="net-p"></p>
+    <p class="ctl-label">מה קורה אם</p>
+    <div class="row">
+      <button type="button" class="btn ghost" data-ev="J+ M-">רק John התקשר</button>
+      <button type="button" class="btn ghost" data-ev="J+ M+">שניהם התקשרו</button>
+      <button type="button" class="btn ghost" data-ev="A+">האזעקה פועלת</button>
+      <button type="button" class="btn ghost" data-ev="A+ E+">וגם הייתה רעידת אדמה</button>
+      <button type="button" class="btn ghost" data-ev="">בלי ראיות</button>
+    </div>
+  </div>
+</div></section>
+
+<div class="wrap chapter">
+<nav class="toc" aria-label="חלקי הפרק">
+  <ol>
+    <li><a href="#prob">הסתברות</a></li>
+    <li><a href="#bayes">Bayes Rule</a></li>
+    <li><a href="#indep">אי-תלות</a></li>
+    <li><a href="#nets">הרשת</a></li>
+    <li><a href="#infer">הסקה</a></li>
+    <li><a href="#size">גודל וסיבתיות</a></li>
+    <li><a href="#nb">Naive Bayes כרשת</a></li>
+    <li><a href="#practice">תרגול</a></li>
+  </ol>
+  <p class="muted" id="toc-count" style="margin-top:12px"></p>
+</nav>
+
+<div>
+<section class="sec" id="prob">
+  <h2>הסתברות: מה שצריך לזכור</h2>
+  <p class="src">מצגת ML4 (Bayesian Networks), עמודים 2 עד 8 ו-22 עד 23</p>
+  <div class="prose">
+    <ul>
+      <li><strong>Prior</strong>, P(A): ההסתברות בלי שום מידע נוסף.</li>
+      <li><strong>Conditional</strong>, P(A|B): ההסתברות כשיודעים ש-B קרה.</li>
+      <li><strong>Joint</strong>: טבלה עם הסתברות לכל צירוף של ערכים. הסכום הוא 1.</li>
+    </ul>
+    <div class="formula"><math display="block"><mrow><mi>P</mi><mo stretchy="false">(</mo><mi>A</mi><mo>&#x02227;</mo><mi>B</mi><mo stretchy="false">)</mo><mo>&#x0003D;</mo><mi>P</mi><mo stretchy="false">(</mo><mi>A</mi><mo stretchy="false">&#x0007C;</mo><mi>B</mi><mo stretchy="false">)</mo><mspace width="0.167em" /><mi>P</mi><mo stretchy="false">(</mo><mi>B</mi><mo stretchy="false">)</mo></mrow></math></div>
+    <p>מי שיש לו את ה-Joint יכול לענות על כל שאלה: מסכמים את השורות המתאימות. בדוגמת רופא השיניים, ההסתברות שאין חור כשיש כאב שיניים:</p>
+    <div class="formula"><math display="block"><mrow><mi>P</mi><mo stretchy="false">(</mo><mi>&#x000AC;</mi><mi>c</mi><mi>a</mi><mi>v</mi><mi>i</mi><mi>t</mi><mi>y</mi><mo stretchy="false">&#x0007C;</mo><mi>t</mi><mi>o</mi><mi>o</mi><mi>t</mi><mi>h</mi><mi>a</mi><mi>c</mi><mi>h</mi><mi>e</mi><mo stretchy="false">)</mo><mo>&#x0003D;</mo><mfrac><mrow><mn>0.016</mn><mo>&#x0002B;</mo><mn>0.064</mn></mrow><mrow><mn>0.108</mn><mo>&#x0002B;</mo><mn>0.012</mn><mo>&#x0002B;</mo><mn>0.016</mn><mo>&#x0002B;</mo><mn>0.064</mn></mrow></mfrac><mo>&#x0003D;</mo><mn>0.4</mn></mrow></math></div>
+    <p>הבעיה היא הגודל. עם n משתנים בינאריים יש 2ⁿ שורות.</p>
+    <figure class="video" data-video="_IgyaD7vOOA">
+      <button type="button" class="video-play"><span class="tri" aria-hidden="true"></span><span><strong class="ltr">Conditional Probability</strong><span class="by">StatQuest, Josh Starmer</span></span></button>
+      <figcaption>הסתברות מותנית, באנגלית. <a href="https://www.youtube.com/watch?v=_IgyaD7vOOA" target="_blank" rel="noopener">פתיחה ב-YouTube</a></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="sec" id="bayes">
+  <h2>Bayes Rule והמחלה הנדירה</h2>
+  <p class="src">מצגת ML4 (Bayesian Networks), עמודים 9 עד 18</p>
+  <div class="prose">
+    <div class="formula"><math display="block"><mrow><mi>P</mi><mo stretchy="false">(</mo><mi>B</mi><mo stretchy="false">&#x0007C;</mo><mi>A</mi><mo stretchy="false">)</mo><mo>&#x0003D;</mo><mfrac><mrow><mi>P</mi><mo stretchy="false">(</mo><mi>A</mi><mo stretchy="false">&#x0007C;</mo><mi>B</mi><mo stretchy="false">)</mo><mspace width="0.167em" /><mi>P</mi><mo stretchy="false">(</mo><mi>B</mi><mo stretchy="false">)</mo></mrow><mrow><mi>P</mi><mo stretchy="false">(</mo><mi>A</mi><mo stretchy="false">)</mo></mrow></mfrac></mrow></math></div>
+    <p>הנוסחה הופכת ידע <strong>סיבתי</strong> (כמה פעמים המחלה גורמת לסימפטום) לידע <strong>אבחוני</strong> (האם מי שיש לו סימפטום חולה). הידע הסיבתי יציב יותר: במגפה ה-Prior עולה, אבל הדרך שבה המחלה פועלת לא משתנה.</p>
+    <p>בדוגמת המצגת, Meningitis גורמת לצוואר נוקשה ב-50% מהמקרים. ההסתברות למחלה היא 1 ל-50,000, ולסימפטום 1 ל-20. לכן ההסתברות למחלה בהינתן הסימפטום היא רק 0.0002.</p>
+    <div class="inset wide">
+      <h3 class="lab-title">כמה חולים יש בין בעלי הסימפטום?</h3>
+      <p class="note">המספרים כאן להמחשה בלבד. רוחב העמודה הוא שיעור החולים, והשטח הכהה הוא בעלי הסימפטום.</p>
+      <div class="lab-in">
+        <svg id="base" class="board" viewBox="0 0 1000 520" role="img" aria-label="שטח החולים והבריאים, עם ובלי סימפטום"></svg>
+        <div class="controls">
+          <div class="range"><label for="base-prior">שיעור החולים</label><input type="range" id="base-prior" min="0.01" max="0.5" step="0.01" value="0.01"><output id="base-prior-out" for="base-prior"></output></div>
+<div class="range"><label for="base-hit">סימפטום אצל חולים</label><input type="range" id="base-hit" min="0.05" max="1" step="0.05" value="0.9"><output id="base-hit-out" for="base-hit"></output></div>
+<div class="range"><label for="base-fa">סימפטום אצל בריאים</label><input type="range" id="base-fa" min="0.01" max="0.5" step="0.01" value="0.1"><output id="base-fa-out" for="base-fa"></output></div>
+
+          <div class="tally"><div><b id="base-out"></b>הסיכוי לחולה, בהינתן סימפטום</div></div>
+          <p id="base-say" style="min-height:7em"></p>
+        </div>
+      </div>
+    </div>
+    <h3>איך מוצאים את המכנה</h3>
+    <p>לא תמיד יודעים את P(A). מחשבים את המונה לכל אפשרות, ומחלקים בסכום. דוגמת הקופסאות: קופסה אחת אדומה מבפנים עם <span class="ltr">2/3</span> כדורים אדומים, והשנייה שחורה עם <span class="ltr">1/3</span>. בחרנו קופסה באקראי והוצאנו כדור אדום.</p>
+    <div class="formula"><math display="block"><mrow><mi>P</mi><mo stretchy="false">(</mo><mi>r</mi><mi>e</mi><mi>d</mi><mtext>&#x000A0;</mtext><mi>b</mi><mi>o</mi><mi>x</mi><mo stretchy="false">&#x0007C;</mo><mi>r</mi><mi>e</mi><mi>d</mi><mtext>&#x000A0;</mtext><mi>b</mi><mi>a</mi><mi>l</mi><mi>l</mi><mo stretchy="false">)</mo><mo>&#x0003D;</mo><mfrac><mrow><mfrac><mrow><mn>2</mn></mrow><mrow><mn>3</mn></mrow></mfrac><mo>&#x000B7;</mo><mfrac><mrow><mn>1</mn></mrow><mrow><mn>2</mn></mrow></mfrac></mrow><mrow><mfrac><mrow><mn>2</mn></mrow><mrow><mn>3</mn></mrow></mfrac><mo>&#x000B7;</mo><mfrac><mrow><mn>1</mn></mrow><mrow><mn>2</mn></mrow></mfrac><mo>&#x0002B;</mo><mfrac><mrow><mn>1</mn></mrow><mrow><mn>3</mn></mrow></mfrac><mo>&#x000B7;</mo><mfrac><mrow><mn>1</mn></mrow><mrow><mn>2</mn></mrow></mfrac></mrow></mfrac><mo>&#x0003D;</mo><mfrac><mrow><mn>2</mn></mrow><mrow><mn>3</mn></mrow></mfrac></mrow></math></div>
+  </div>
+</section>
+
+<section class="sec" id="indep">
+  <h2>תלות ואי-תלות</h2>
+  <p class="src">מצגת ML4 (Bayesian Networks), עמודים 19 עד 25</p>
+  <div class="prose">
+    <div class="tbl"><table>
+      <thead><tr><th scope="col"></th><th scope="col">הגדרה</th><th scope="col">דוגמה</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">אי-תלות מלאה</th><td><span class="ltr">P(A,B) = P(A)·P(B)</span></td><td>מזג האוויר וחור בשן</td></tr>
+        <tr><th scope="row">אי-תלות מותנית</th><td><span class="ltr">P(A,B|C) = P(A|C)·P(B|C)</span></td><td>כאב שיניים ותפיסה של המכשיר, כשידוע אם יש חור</td></tr>
+      </tbody>
+    </table></div>
+    <p>אי-תלות מלאה נדירה. אי-תלות מותנית נפוצה הרבה יותר, והיא מה שהופך את הרשת לקטנה. כאב שיניים ותפיסה של המכשיר קשורים, כי לשניהם סיבה משותפת. ברגע שידוע אם יש חור, אחד כבר לא מוסיף מידע על השני.</p>
+    <h3>לשלב שתי ראיות</h3>
+    <p>אם הסימפטומים S ו-H בלתי תלויים בהינתן המחלה M:</p>
+    <div class="formula"><math display="block"><mrow><mi>P</mi><mo stretchy="false">(</mo><mi>M</mi><mo stretchy="false">&#x0007C;</mo><mi>S</mi><mo>&#x0002C;</mo><mi>H</mi><mo stretchy="false">)</mo><mo>&#x0003D;</mo><mfrac><mrow><mi>P</mi><mo stretchy="false">(</mo><mi>S</mi><mo stretchy="false">&#x0007C;</mo><mi>M</mi><mo stretchy="false">)</mo><mspace width="0.167em" /><mi>P</mi><mo stretchy="false">(</mo><mi>H</mi><mo stretchy="false">&#x0007C;</mo><mi>M</mi><mo stretchy="false">)</mo><mspace width="0.167em" /><mi>P</mi><mo stretchy="false">(</mo><mi>M</mi><mo stretchy="false">)</mo></mrow><mrow><mi>P</mi><mo stretchy="false">(</mo><mi>S</mi><mo>&#x0002C;</mo><mi>H</mi><mo stretchy="false">)</mo></mrow></mfrac></mrow></math></div>
+  </div>
+</section>
+
+<section class="sec" id="nets">
+  <h2>הרשת</h2>
+  <p class="src">מצגת ML4 (Bayesian Networks), עמודים 26 עד 31</p>
+  <div class="prose">
+    <p><strong>Bayesian Network</strong> היא גרף מכוון בלי מעגלים. כל צומת הוא משתנה, וחץ אומר "משפיע ישירות". לכל צומת יש <strong>CPT</strong>: ההתפלגות שלו לכל צירוף של ערכי ההורים. ה-Joint הוא מכפלת כל ה-CPT:</p>
+    <div class="formula"><math display="block"><mrow><mi>P</mi><mo stretchy="false">(</mo><msub><mi>x</mi><mn>1</mn></msub><mo>&#x0002C;</mo><mo>&#x02026;</mo><mo>&#x0002C;</mo><msub><mi>x</mi><mi>n</mi></msub><mo stretchy="false">)</mo><mo>&#x0003D;</mo><munderover><mo>&#x0220F;</mo><mrow><mi>i</mi><mo>&#x0003D;</mo><mn>1</mn></mrow><mrow><mi>n</mi></mrow></munderover><mi>P</mi><mo stretchy="false">(</mo><msub><mi>x</mi><mi>i</mi></msub><mo stretchy="false">&#x0007C;</mo><mi>P</mi><mi>a</mi><mi>r</mi><mi>e</mi><mi>n</mi><mi>t</mi><mi>s</mi><mo stretchy="false">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo stretchy="false">)</mo><mo stretchy="false">)</mo></mrow></math></div>
+    <p>רשת האזעקה: פריצה או רעידת אדמה יכולות להפעיל אזעקה. John ו-Mary הם שכנים שאולי יתקשרו כשהם שומעים אותה.</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">B</th><th scope="col">E</th><th scope="col">P(A|B,E)</th></tr></thead>
+      <tbody>
+        <tr><td>כן</td><td>כן</td><td>0.95</td></tr>
+        <tr><td>כן</td><td>לא</td><td>0.94</td></tr>
+        <tr><td>לא</td><td>כן</td><td>0.29</td></tr>
+        <tr><td>לא</td><td>לא</td><td>0.001</td></tr>
+      </tbody>
+    </table></div>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">A</th><th scope="col">P(J|A)</th><th scope="col">P(M|A)</th></tr></thead>
+      <tbody>
+        <tr><td>כן</td><td>0.90</td><td>0.70</td></tr>
+        <tr><td>לא</td><td>0.05</td><td>0.01</td></tr>
+      </tbody>
+    </table></div>
+    <p><span class="ltr">P(B)=0.001</span>, <span class="ltr">P(E)=0.002</span>. מה ההסתברות שהיו פריצה, רעידת אדמה ואזעקה, ו-John התקשר ו-Mary לא?</p>
+    <div class="formula"><math display="block"><mrow><mn>0.001</mn><mo>&#x000B7;</mo><mn>0.002</mn><mo>&#x000B7;</mo><mn>0.95</mn><mo>&#x000B7;</mo><mn>0.90</mn><mo>&#x000B7;</mo><mo stretchy="false">(</mo><mn>1</mn><mo>&#x02212;</mo><mn>0.70</mn><mo stretchy="false">)</mo><mo>&#x0003D;</mo><mn>0.000000513</mn></mrow></math></div>
+    <figure class="video" data-video="U23yuPEACG0">
+      <button type="button" class="video-play"><span class="tri" aria-hidden="true"></span><span><strong class="ltr">Bayesian Networks: Inference</strong><span class="by">Stanford CS221</span></span></button>
+      <figcaption>רשתות והסקה, באנגלית ובעומק רב יותר. <a href="https://www.youtube.com/watch?v=U23yuPEACG0" target="_blank" rel="noopener">פתיחה ב-YouTube</a></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="sec" id="infer">
+  <h2>לשאול את הרשת</h2>
+  <p class="src">מצגת ML4 (Bayesian Networks), עמודים 32 עד 33</p>
+  <div class="prose">
+    <p>John התקשר ו-Mary לא. מה ההסתברות לפריצה? מחלקים את המשתנים לשלוש קבוצות:</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">תפקיד</th><th scope="col">משתנים</th><th scope="col">מה עושים</th></tr></thead>
+      <tbody>
+        <tr><td>Query</td><td>B</td><td>מחשבים ציון לכל ערך</td></tr>
+        <tr><td>Evidence</td><td>J=כן, M=לא</td><td>קובעים את הערך</td></tr>
+        <tr><td>Hidden</td><td>E, A</td><td>מסכמים על כל הערכים</td></tr>
+      </tbody>
+    </table></div>
+    <div class="formula"><math display="block"><mrow><mi>P</mi><mo stretchy="false">(</mo><mi>b</mi><mo>&#x0002C;</mo><mi>j</mi><mo>&#x0002C;</mo><mi>&#x000AC;</mi><mi>m</mi><mo stretchy="false">)</mo><mo>&#x0003D;</mo><munder><mo>&#x02211;</mo><mrow><mi>e</mi></mrow></munder><munder><mo>&#x02211;</mo><mrow><mi>a</mi></mrow></munder><mi>P</mi><mo stretchy="false">(</mo><mi>b</mi><mo stretchy="false">)</mo><mi>P</mi><mo stretchy="false">(</mo><mi>e</mi><mo stretchy="false">)</mo><mi>P</mi><mo stretchy="false">(</mo><mi>a</mi><mo stretchy="false">&#x0007C;</mo><mi>b</mi><mo>&#x0002C;</mo><mi>e</mi><mo stretchy="false">)</mo><mi>P</mi><mo stretchy="false">(</mo><mi>j</mi><mo stretchy="false">&#x0007C;</mo><mi>a</mi><mo stretchy="false">)</mo><mi>P</mi><mo stretchy="false">(</mo><mi>&#x000AC;</mi><mi>m</mi><mo stretchy="false">&#x0007C;</mo><mi>a</mi><mo stretchy="false">)</mo><mo>&#x02248;</mo><mn>0.000257</mn></mrow></math></div>
+    <div class="formula"><math display="block"><mrow><mi>P</mi><mo stretchy="false">(</mo><mi>&#x000AC;</mi><mi>b</mi><mo>&#x0002C;</mo><mi>j</mi><mo>&#x0002C;</mo><mi>&#x000AC;</mi><mi>m</mi><mo stretchy="false">)</mo><mo>&#x02248;</mo><mn>0.049798</mn></mrow></math></div>
+    <div class="formula"><math display="block"><mrow><mi>P</mi><mo stretchy="false">(</mo><mi>b</mi><mo stretchy="false">&#x0007C;</mo><mi>j</mi><mo>&#x0002C;</mo><mi>&#x000AC;</mi><mi>m</mi><mo stretchy="false">)</mo><mo>&#x0003D;</mo><mfrac><mrow><mn>0.000257</mn></mrow><mrow><mn>0.000257</mn><mo>&#x0002B;</mo><mn>0.049798</mn></mrow></mfrac><mo>&#x02248;</mo><mn>0.0051</mn></mrow></math></div>
+    <p>ההסתברות עלתה פי חמישה, מ-0.1% ל-0.51%, ועדיין נמוכה מאוד. John מתקשר לפעמים גם בלי אזעקה, ו-Mary שלא התקשרה היא ראיה נגד.</p>
+    <p><button type="button" class="btn ghost" data-ev="J+ M-">לראות במעבדה</button></p>
+    <h3>Explaining Away</h3>
+    <p>הרחבה: לחצו במעבדה על "האזעקה פועלת", ואז על "וגם הייתה רעידת אדמה". ההסתברות לפריצה צונחת, כי רעידת האדמה כבר מסבירה את האזעקה. בלי לדעת על האזעקה, לפריצה ולרעידת אדמה אין שום קשר.</p>
+    <details class="ask"><summary>הערה על עמוד 32 במצגת</summary><p>בפיתוח של <span class="ltr">P(b,j,¬m)</span> מופיעים בשורת הסכום הראשונה איברים עם ¬b. במונה של b צריך להשאיר את b קבוע ולסכם רק על e ועל a, כמו בפיתוח המלא שאחריו.</p></details>
+    <p>הרשת לא מתארת כל סיבה אפשרית. סוללה ריקה, הפסקת חשמל או שכן שנמצא בחופשה נכנסים למספרים שב-CPT, בלי צומת משלהם.</p>
+  </div>
+</section>
+
+<section class="sec" id="size">
+  <h2>גודל, סדר וסיבתיות</h2>
+  <p class="src">מצגת ML4 (Bayesian Networks), עמודים 34 עד 38</p>
+  <div class="prose">
+    <p>לצומת בינארי עם k הורים בינאריים יש 2ᵏ שורות, ומספר אחד בכל שורה. ברשת האזעקה צריך <span class="ltr">1+1+4+2+2 = 10</span> מספרים, לעומת 31 ב-Joint מלא. החיסכון קיים רק כשלכל צומת יש מעט הורים.</p>
+    <h3>הסדר משנה</h3>
+    <p>אפשר לבנות רשת נכונה בכל סדר של משתנים. אם מתחילים מ-Mary ומ-John במקום מהסיבות, צריך יותר חצים כדי לתאר את אותה התפלגות. כשהולכים מסיבה לתוצאה מתקבלת לרוב רשת קטנה יותר, וגם קל יותר להעריך את המספרים.</p>
+    <h3>חץ הוא לא הוכחה לסיבתיות</h3>
+    <p>בדוגמת Rain ו-Traffic, אותו Joint מתקבל בשני הכיוונים:</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">כיוון החץ</th><th scope="col">Prior</th><th scope="col">CPT</th></tr></thead>
+      <tbody>
+        <tr><td>מ-Rain ל-Traffic</td><td><span class="ltr">P(r) = 1/4</span></td><td><span class="ltr">P(t|r) = 3/4</span>, <span class="ltr">P(t|¬r) = 1/2</span></td></tr>
+        <tr><td>מ-Traffic ל-Rain</td><td><span class="ltr">P(t) = 9/16</span></td><td><span class="ltr">P(r|t) = 1/3</span>, <span class="ltr">P(r|¬t) = 1/7</span></td></tr>
+      </tbody>
+    </table></div>
+    <p>בשני המקרים ההסתברות לגשם ולתנועה יחד היא <span class="ltr">3/16</span>. הגרף מקודד אי-תלות מותנית. לפעמים הוא גם סיבתי, אבל לא בהכרח.</p>
+  </div>
+</section>
+
+<section class="sec" id="nb">
+  <h2>Naive Bayes הוא רשת</h2>
+  <p class="src">מצגת ML4 (Bayesian Networks), עמודים 39 עד 41</p>
+  <div class="prose">
+    <p>ב-<a href="naive-bayes.html">Naive Bayes</a> ה-Class הוא ההורה היחיד של כל Feature, ואין חצים בין ה-Features. זו בדיוק ההנחה הנאיבית, בצורת גרף.</p>
+    <div class="formula"><math display="block"><mrow><mi>P</mi><mo stretchy="false">(</mo><mi>C</mi><mo>&#x0002C;</mo><msub><mi>X</mi><mn>1</mn></msub><mo>&#x0002C;</mo><mo>&#x02026;</mo><mo>&#x0002C;</mo><msub><mi>X</mi><mi>n</mi></msub><mo stretchy="false">)</mo><mo>&#x0003D;</mo><mi>P</mi><mo stretchy="false">(</mo><mi>C</mi><mo stretchy="false">)</mo><munder><mo>&#x0220F;</mo><mi>i</mi></munder><mi>P</mi><mo stretchy="false">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo stretchy="false">&#x0007C;</mo><mi>C</mi><mo stretchy="false">)</mo></mrow></math></div>
+    <p>הוא מתאים לתהליך שבו לסיבה אחת יש הרבה תוצאות בלתי תלויות. אם יודעים על תלות בין שני Features, אפשר להוסיף חץ ולקבל רשת מדויקת יותר, במחיר של CPT גדול יותר.</p>
+  </div>
+</section>
+
+<section class="sec" id="practice">
+  <h2>תרגול</h2>
+  <p class="src">השאלות והתרגילים הם תוספת לימודית ולא חלק מהמצגת</p>
+  <div class="prose">
+    <h3>תרגילים לפתרון ביד</h3>
+    <details class="ask"><summary>1. A הוא שורש עם <span class="ltr">P(A)=0.3</span>. ל-B יש הורה אחד, A, עם <span class="ltr">P(B|A)=0.8</span> ו-<span class="ltr">P(B|¬A)=0.2</span>. חשבו את P(B) ואת P(A|B).</summary><p><span class="ltr">P(B) = 0.3·0.8 + 0.7·0.2 = 0.38</span>. לכן <span class="ltr">P(A|B) = 0.24/0.38</span>, כ-0.632.</p></details>
+    <details class="ask"><summary>2. כמה מספרים צריך לרשת בינארית עם החצים A→C, B→C, C→D?</summary><p>A ו-B: אחד כל אחד. ל-C שני הורים, ולכן 4. ל-D הורה אחד, ולכן 2. בסך הכול 8, לעומת 15 ב-Joint מלא.</p></details>
+    <details class="ask"><summary>3. ברשת האזעקה, מה ההסתברות שהאזעקה פועלת, ואין פריצה ואין רעידת אדמה?</summary><p><span class="ltr">0.999 · 0.998 · 0.001</span>, כ-0.000997.</p></details>
+
+    <h3>שאלות</h3>
+    <div id="quiz-list" class="wide"></div>
+    <p class="score" id="quiz-score" aria-live="polite"></p>
+    <button type="button" class="btn ghost" id="quiz-reset">ניקוי התשובות</button>
+
+    <h3>כרטיסיות</h3>
+    <div class="flash">
+      <button type="button" class="card" id="card" aria-live="polite"></button>
+      <div class="row">
+        <button type="button" class="btn" id="card-yes">ידעתי</button>
+        <button type="button" class="btn ghost" id="card-no">לחזור לזה</button>
+        <span class="muted" id="card-left"></span>
+      </div>
+    </div>
+  </div>
+</section>
+<nav class="next" aria-label="מעבר בין פרקים"><a class="btn ghost" href="naive-bayes.html">הקודם: Naive Bayes</a><a class="btn" href="kmeans.html">הבא: Clustering</a></nav>
+</div>
+</div>
+</main>
+
+<footer class="colophon"><div class="wrap">
+  <p>אתר לימוד של סטודנט, לא אתר רשמי של הקורס. הפרק מבוסס על מצגת Bayesian Networks של הקורס "מבוא לבינה מלאכותית", שנמצאת בין מצגות הקורס. ההסברים נוסחו מחדש, בעזרת Claude.</p>
+  <p><a href="../index.html">חזרה למפת הקורס</a></p>
+</div></footer>
+<script src="../assets/js/chapter.js"></script>
+<script src="../assets/js/bayes-nets.js"></script>
+<script src="../assets/js/bayes-nets-practice.js"></script>
+</body>
+</html>

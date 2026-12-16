@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>מבוא, אטלס למידת מכונה</title>
+<meta name="description" content="פרק מבוא אינטראקטיבי: הכללה, Overfitting, מרחב היפותזות ו-LMS.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%237cc4f5' d='M0 0h18l-6 32H0z'/%3E%3Cpath fill='%23ffc83d' d='M18 0h14v18l-17-2z'/%3E%3Cpath fill='%237fd8b0' d='M15 16l17 2v14H12z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/core.js"></script>
+</head>
+<body data-chapter="intro">
+<a class="skip" href="#what">דילוג לתוכן הפרק</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="../index.html">אטלס למידת מכונה</a>
+  <span class="spacer"></span>
+  <a class="hide-s" href="#practice">תרגול</a>
+  <button class="plain" type="button" data-theme-toggle>מצב כהה</button>
+</div></header>
+
+<main>
+<div class="ch-hero" style="background:var(--intro)"><div class="wrap">
+  <h1>מבוא ללמידת מכונה</h1>
+  <p>מודל טוב לא משנן את הדוגמאות, אלא מצליח על חדשות. הגדילו את דרגת הפולינום ובדקו מתי השיפור הופך לנזק.</p>
+</div></div>
+
+<section class="lab" id="lab" aria-label="מעבדה"><div class="wrap lab-in">
+  <div>
+    <svg id="fit" class="board" viewBox="0 0 1000 660" role="img" aria-label="נקודות האימון, הפונקציה האמיתית והפולינום שנלמד"></svg>
+    <p class="note" style="margin-top:10px">נקודות כחולות: Training. נקודות ורודות קטנות: Validation. הקו המקווקו הוא הפונקציה האמיתית, שהמודל לא מכיר.</p>
+  </div>
+  <div class="controls">
+    <div class="range"><label for="fit-d">דרגת הפולינום</label><input type="range" id="fit-d" min="0" max="9" step="1" value="3"><output id="fit-d-out" for="fit-d"></output></div>
+
+    <p id="fit-say" aria-live="polite" style="min-height:4.2em;font-weight:550"></p>
+    <svg class="chart" id="fit-chart" role="img" aria-label="שגיאת Training ושגיאת Validation לפי דרגה"></svg>
+    <p><span class="key a">Training:</span> <span id="fit-train"></span> &emsp; <span class="key c">Validation:</span> <span id="fit-val"></span></p>
+    <div class="range"><label for="fit-n">מספר דוגמאות Training</label><input type="range" id="fit-n" min="10" max="60" step="5" value="10"><output id="fit-n-out" for="fit-n"></output></div>
+<div class="range"><label for="fit-noise">עוצמת הרעש</label><input type="range" id="fit-noise" min="0.05" max="0.6" step="0.05" value="0.25"><output id="fit-noise-out" for="fit-noise"></output></div>
+<button type="button" class="btn ghost" id="fit-new">נתונים חדשים</button>
+  </div>
+</div></section>
+
+<div class="wrap chapter">
+<nav class="toc" aria-label="חלקי הפרק">
+  <ol>
+    <li><a href="#what">ללמוד במקום לתכנת</a></li>
+    <li><a href="#hypothesis">מרחב ההיפותזות</a></li>
+    <li><a href="#generalize">Generalization</a></li>
+    <li><a href="#validation">Validation ו-Test</a></li>
+    <li><a href="#task">משימת למידה</a></li>
+    <li><a href="#lms">LMS</a></li>
+    <li><a href="#map">ייצוג וחיפוש</a></li>
+    <li><a href="#practice">תרגול</a></li>
+  </ol>
+  <p class="muted" id="toc-count" style="margin-top:12px"></p>
+</nav>
+
+<div>
+<section class="sec" id="what">
+  <h2>ללמוד במקום לתכנת</h2>
+  <p class="src">מצגת ML1, עמודים 3 עד 13</p>
+  <div class="prose">
+    <p>קשה לכתוב תוכנה שמזהה את הספרה 2, כי קשה להסביר מה הופך ציור ל-2. ב-Machine Learning אוספים הרבה דוגמאות עם התשובה הנכונה, והאלגוריתם בונה מהן את התוכנה.</p>
+    <p>ההגדרה של Mitchell מ-1997 קצרה: למידה היא שיפור אוטומטי בעקבות ניסיון. אם התהליך הצליח, התוכנה עובדת גם על מקרים שלא הופיעו באימון.</p>
+    <h3>שלושה סוגי למידה</h3>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">סוג</th><th scope="col">מה מקבלים</th><th scope="col">מה לומדים</th><th scope="col">קושי</th></tr></thead>
+      <tbody>
+        <tr><td>Supervised</td><td>קלט עם התשובה הנכונה</td><td>לחזות פלט</td><td>מישהו צריך לספק את התשובות</td></tr>
+        <tr><td>Reinforcement</td><td>תגמול</td><td>לבחור פעולות</td><td>התגמול דל במידע, ולעיתים מגיע באיחור</td></tr>
+        <tr><td>Unsupervised</td><td>קלט בלבד</td><td>ייצוג פנימי, למשל קבוצות</td><td>איך יודעים שהייצוג טוב?</td></tr>
+      </tbody>
+    </table></div>
+    <p>משימות שמתאימות ללמידה: זיהוי תבניות כמו פנים ודיבור, איתור חריגות בעסקאות אשראי, תחזיות, סינון Spam והמלצות. ב-Spam וב-Fraud היריב משתנה, ולכן גם המודל צריך להתעדכן.</p>
+    <figure class="video" data-video="vcE9WGbi4QY">
+      <button type="button" class="video-play"><span class="tri" aria-hidden="true"></span><span><strong class="ltr">Introduction to Machine Learning</strong><span class="by">Cornell CS 5787, Volodymyr Kuleshov</span></span></button>
+      <figcaption>מבוא כללי באנגלית. הדוגמאות שונות מאלה שבמצגת. <a href="https://www.youtube.com/watch?v=vcE9WGbi4QY" target="_blank" rel="noopener">פתיחה ב-YouTube</a></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="sec" id="hypothesis">
+  <h2>לחפש במרחב של היפותזות</h2>
+  <p class="src">מצגת ML1, עמודים 14 עד 16 ו-26 עד 28</p>
+  <div class="prose">
+    <p>כל בחירה של פרמטרים היא היפותזה: פונקציה אפשרית מקלט לפלט. ללמוד פירושו לחפש במרחב ההיפותזות פונקציה שמתאימה לדוגמאות. המרחב צריך להיות עשיר מספיק כדי לכלול פתרון טוב, ופשוט מספיק כדי שאפשר יהיה לחפש בו.</p>
+    <div class="inset wide">
+      <h3 class="lab-title">מה אפשר ללמוד משבע דוגמאות?</h3>
+      <p class="note">הדוגמה מעמודים 26 ו-27 במצגת: פונקציה לא ידועה של ארבעה ביטים. לחצו על קלט כדי לקבוע לו 0, 1 או סימן שאלה.</p>
+      <div class="lab-in">
+        <div class="bits" id="count-body"></div>
+        <div class="controls">
+          <div class="tally"><div><b id="count-n"></b>פונקציות שעדיין מתאימות</div></div>
+          <p id="count-say" aria-live="polite" style="min-height:5em"></p>
+          <div class="row"><button type="button" class="btn ghost" id="count-reset">הדוגמה מהמצגת</button><button type="button" class="btn ghost" id="count-none">בלי אף דוגמה</button></div>
+        </div>
+      </div>
+    </div>
+    <p>כל קלט שלא ראינו יכול להיות 0 או 1, והדוגמאות לא עוזרות לנו להכריע. בלי הנחה נוספת אי אפשר לחזות כלום. לכן מגבילים מראש את מרחב ההיפותזות, ומקווים שההגבלה מתאימה לבעיה.</p>
+    <h3>Loss Function</h3>
+    <p>Loss מודד כמה המודל טועה. הפרדה בין ה-Loss לבין שיטת החיפוש מאפשרת להחליף כל אחד מהם בנפרד.</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">Loss</th><th scope="col">מתי</th><th scope="col">הערה</th></tr></thead>
+      <tbody>
+        <tr><td>הפרש ריבועי</td><td>פלט מספרי</td><td>מתאים לרעש Gaussian</td></tr>
+        <tr><td>מספר טעויות סיווג</td><td>Classification</td><td>לא חלק, ולכן קשה לאופטימיזציה</td></tr>
+        <tr><td>מינוס log ההסתברות של התשובה הנכונה</td><td>מודל הסתברותי</td><td>לפי המצגת, לרוב הבחירה הנכונה</td></tr>
+      </tbody>
+    </table></div>
+    <p>הגישה הבייסיאנית לא מחפשת היפותזה אחת. היא מתחילה מהתפלגות Prior על הפרמטרים, ומעדכנת אותה לפי הנתונים.</p>
+    <figure class="video" data-video="chfwJiXvBMA">
+      <button type="button" class="video-play"><span class="tri" aria-hidden="true"></span><span><strong class="ltr">Three Approaches to Machine Learning</strong><span class="by">Cornell CS 5787, Volodymyr Kuleshov</span></span></button>
+      <figcaption>שלושת סוגי הלמידה, באנגלית ועם דוגמאות אחרות. <a href="https://www.youtube.com/watch?v=chfwJiXvBMA" target="_blank" rel="noopener">פתיחה ב-YouTube</a></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="sec" id="generalize">
+  <h2>למה התאמה מושלמת לא מספיקה</h2>
+  <p class="src">מצגת ML1, עמודים 17 עד 22</p>
+  <div class="prose">
+    <p>בנתוני האימון יש קשרים אמיתיים ויש צירופי מקרים. המודל לא יודע להבדיל ביניהם. מודל שיש לו מספר דרגות חופש כמספר הדוגמאות יכול לעבור בדיוק דרך כולן, וזה לא מלמד כלום.</p>
+    <p>נסו במעבדה למעלה דרגה 9 עם 10 דוגמאות: שגיאת ה-Training היא אפס, והעקומה מתפרעת בין הנקודות. עכשיו הגדילו את מספר הדוגמאות ל-60 והשאירו את הדרגה. עם יותר נתונים, אותה מורכבות כבר פחות מסוכנת.</p>
+    <h3>הנחת i.i.d.</h3>
+    <p>מניחים שכל הדוגמאות, של Training ושל Test, נדגמו באופן בלתי תלוי ומאותה התפלגות. בזכות זה לא סביר שקשר חזק באימון ייעלם ב-Test. אם העולם משתנה בין האימון לשימוש, ההנחה נשברת.</p>
+    <h3>חסם הסתברותי</h3>
+    <p>המצגת מציגה חסם על שגיאת ה-Test: שגיאת ה-Training ועוד איבר שגדל עם מורכבות המודל h וקטן עם מספר הדוגמאות N. הוא מסביר את הכיוון, אבל בפועל הוא בדרך כלל לא הדוק מספיק כדי לבחור לפיו מודל.</p>
+    <details class="ask"><summary>שני מודלים מגיעים לאותה שגיאת Training. את מי נעדיף?</summary><p>בדרך כלל את הפשוט יותר. כשמודל פשוט מצליח להסביר את הנתונים, פחות סביר שזה קרה במקרה. את ההחלטה בודקים על Validation.</p></details>
+    <figure class="video" data-video="x-OxfOHPLsc">
+      <button type="button" class="video-play"><span class="tri" aria-hidden="true"></span><span><strong class="ltr">Overfitting and Underfitting</strong><span class="by">Cornell CS 5787, Volodymyr Kuleshov</span></span></button>
+      <figcaption>אותו רעיון באנגלית. <a href="https://www.youtube.com/watch?v=x-OxfOHPLsc" target="_blank" rel="noopener">פתיחה ב-YouTube</a></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="sec" id="validation">
+  <h2>שלושה תפקידים לנתונים</h2>
+  <p class="src">מצגת ML1, עמודים 23</p>
+  <div class="prose">
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">קבוצה</th><th scope="col">לשם מה</th><th scope="col">כמה פעמים משתמשים</th></tr></thead>
+      <tbody>
+        <tr><td>Training</td><td>לימוד הפרמטרים</td><td>בכל אימון</td></tr>
+        <tr><td>Validation</td><td>בחירת סוג המודל והמורכבות</td><td>בכל השוואה בין מודלים</td></tr>
+        <tr><td>Test</td><td>אומדן סופי ולא מוטה</td><td>פעם אחת, בסוף</td></tr>
+      </tbody>
+    </table></div>
+    <p>בחרנו את המודל שהצליח הכי טוב על ה-Validation, ולכן התוצאה שלו שם אופטימית מעט. בגלל זה מצפים שהשגיאה על ה-Test תהיה גבוהה יותר.</p>
+    <details class="ask"><summary>בדקתי 20 מודלים על ה-Test ובחרתי את הטוב ביותר. מה הבעיה?</summary><p>ה-Test שימש לבחירה, ולכן הפך למעשה ל-Validation. כדי לקבל אומדן לא מוטה צריך נתונים שלא השתתפו בשום החלטה.</p></details>
+    <figure class="video" data-video="xAo77BqF_nI">
+      <button type="button" class="video-play"><span class="tri" aria-hidden="true"></span><span><strong class="ltr">The ML Development Workflow</strong><span class="by">Cornell CS 5787, Volodymyr Kuleshov</span></span></button>
+      <figcaption>תהליך הפיתוח וחלוקת הנתונים, באנגלית. <a href="https://www.youtube.com/watch?v=xAo77BqF_nI" target="_blank" rel="noopener">פתיחה ב-YouTube</a></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="sec" id="task">
+  <h2>להגדיר משימת למידה</h2>
+  <p class="src">מצגת ML1, עמודים 24, 25 ו-29 עד 33</p>
+  <div class="prose">
+    <p>משימת למידה מוגדרת לפי שלושה רכיבים: שיפור במשימה T, לפי מדד P, בעזרת ניסיון E.</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">משימה T</th><th scope="col">מדד P</th><th scope="col">ניסיון E</th></tr></thead>
+      <tbody>
+        <tr><td>לשחק Checkers</td><td>אחוז ניצחונות</td><td>משחקים נגד עצמה</td></tr>
+        <tr><td>זיהוי מילים בכתב יד</td><td>אחוז מילים נכונות</td><td>תמונות עם תיוג אנושי</td></tr>
+        <tr><td>נהיגה בכביש מהיר</td><td>מרחק ממוצע עד טעות</td><td>תמונות ופקודות היגוי של נהג</td></tr>
+      </tbody>
+    </table></div>
+    <h3>ארבע ההחלטות בתכנון</h3>
+    <ol>
+      <li>מאיזה ניסיון לומדים.</li>
+      <li>איזו פונקציה לומדים.</li>
+      <li>איך מייצגים אותה.</li>
+      <li>באיזה אלגוריתם לומדים אותה.</li>
+    </ol>
+    <h3>ניסיון ישיר ועקיף</h3>
+    <p>ניסיון ישיר הוא לוח עם המהלך הנכון. ניסיון עקיף הוא משחק שלם עם התוצאה בסוף. בניסיון עקיף צריך להחליט אילו מהלכים אחראים לניצחון או להפסד. זו בעיית <strong>Credit Assignment</strong>.</p>
+    <h3>מה לומדים: V(b)</h3>
+    <p>במקום ללמוד ישירות איזה מהלך לבחור, לומדים ציון לכל לוח. בודקים את כל המהלכים החוקיים ובוחרים את זה שמוביל ללוח עם הציון הגבוה ביותר. באופן אידיאלי: 100 לניצחון, 100- להפסד, 0 לתיקו, וללוח אחר הציון של הסיום הטוב ביותר במשחק אופטימלי.</p>
+    <p>את הציון האידיאלי אי אפשר לחשב בזמן סביר, כי צריך לעבור על כל עץ המשחק. לכן לומדים <strong>קירוב</strong> שאפשר לחשב.</p>
+  </div>
+</section>
+
+<section class="sec" id="lms">
+  <h2>ללמוד משקלים עם LMS</h2>
+  <p class="src">מצגת ML1, עמודים 34 עד 41</p>
+  <div class="prose">
+    <p>מייצגים את V כפונקציה לינארית של שישה Features: מספר הכלים השחורים והאדומים (bp, rp), מספר המלכים (bk, rk) ומספר הכלים המאוימים (bt, rt).</p>
+    <div class="formula"><math display="block"><mrow><mover accent="true"><mi>V</mi><mo>&#x0005E;</mo></mover><mo stretchy="false">(</mo><mi>b</mi><mo stretchy="false">)</mo><mo>&#x0003D;</mo><msub><mi>w</mi><mn>0</mn></msub><mo>&#x0002B;</mo><msub><mi>w</mi><mn>1</mn></msub><mspace width="0.167em" /><mi>b</mi><mi>p</mi><mo>&#x0002B;</mo><msub><mi>w</mi><mn>2</mn></msub><mspace width="0.167em" /><mi>r</mi><mi>p</mi><mo>&#x0002B;</mo><msub><mi>w</mi><mn>3</mn></msub><mspace width="0.167em" /><mi>b</mi><mi>k</mi><mo>&#x0002B;</mo><msub><mi>w</mi><mn>4</mn></msub><mspace width="0.167em" /><mi>r</mi><mi>k</mi><mo>&#x0002B;</mo><msub><mi>w</mi><mn>5</mn></msub><mspace width="0.167em" /><mi>b</mi><mi>t</mi><mo>&#x0002B;</mo><msub><mi>w</mi><mn>6</mn></msub><mspace width="0.167em" /><mi>r</mi><mi>t</mi></mrow></math></div>
+    <p>ייצוג עשיר יותר יכול לקרב פונקציות מורכבות יותר, אבל דורש יותר דוגמאות.</p>
+    <h3>מאיפה מגיעים ערכי היעד</h3>
+    <p>לפעמים הם ידועים, למשל לוח שהשחור ניצח בו שווה 100. בלוחות ביניים משתמשים ב-<strong>Temporal Difference</strong>: הערך של לוח הוא האומדן הנוכחי של הלוח הבא באותו משחק.</p>
+    <h3>כלל העדכון</h3>
+    <div class="formula"><math display="block"><mrow><mi>e</mi><mi>r</mi><mi>r</mi><mi>o</mi><mi>r</mi><mo>&#x0003D;</mo><msub><mi>V</mi><mrow><mi>t</mi><mi>r</mi><mi>a</mi><mi>i</mi><mi>n</mi></mrow></msub><mo stretchy="false">(</mo><mi>b</mi><mo stretchy="false">)</mo><mo>&#x02212;</mo><mover accent="true"><mi>V</mi><mo>&#x0005E;</mo></mover><mo stretchy="false">(</mo><mi>b</mi><mo stretchy="false">)</mo></mrow></math></div>
+    <div class="formula"><math display="block"><mrow><msub><mi>w</mi><mi>i</mi></msub><mo>&#x02190;</mo><msub><mi>w</mi><mi>i</mi></msub><mo>&#x0002B;</mo><mi>c</mi><mo>&#x000B7;</mo><msub><mi>f</mi><mi>i</mi></msub><mo>&#x000B7;</mo><mi>e</mi><mi>r</mi><mi>r</mi><mi>o</mi><mi>r</mi></mrow></math></div>
+    <div class="inset wide">
+      <h3 class="lab-title">עדכון אחר עדכון</h3>
+      <p class="note">הלוח מעמוד 37: שלושה כלים שחורים ומלך שחור אחד, והשחור ניצח. היעד הוא 100, והמשקלים מתחילים מאפס.</p>
+      <div class="lab-in">
+        <div>
+          <div class="tbl"><table class="num">
+            <thead><tr><th scope="col">Feature</th><th scope="col">f</th><th scope="col">w</th><th scope="col">שינוי</th><th scope="col">w חדש</th></tr></thead>
+            <tbody id="lms-body"></tbody>
+          </table></div>
+          <div class="row" style="margin-top:16px"><button type="button" class="btn" id="lms-step">עדכון אחד</button><button type="button" class="btn ghost" id="lms-ten">עשרה עדכונים</button><button type="button" class="btn ghost" id="lms-reset">איפוס</button></div>
+        </div>
+        <div class="controls">
+          <div class="tally"><div><b id="lms-v"></b>הפלט הנוכחי</div><div><b id="lms-e"></b>השגיאה</div></div>
+          <div class="range"><label for="lms-c">קצב הלמידה, c</label><input type="range" id="lms-c" min="0.01" max="0.2" step="0.01" value="0.02"><output id="lms-c-out" for="lms-c"></output></div>
+
+          <p id="lms-say" aria-live="polite" style="min-height:5em"></p>
+          <svg class="chart" id="lms-chart" role="img" aria-label="הפלט לאחר כל עדכון, מול היעד 100"></svg>
+        </div>
+      </div>
+    </div>
+    <p>שימו לב שמשקל של Feature שערכו 0 לא משתנה. הוא לא השתתף בחישוב, ולכן לא היה אחראי לשגיאה. נסו <span class="ltr">c=0.19</span>: העדכונים גדולים מדי והפלט מתרחק מהיעד.</p>
+    <p>כאן מאמנים על לוח אחד בלבד כדי לראות את המנגנון. באימון אמיתי עוברים על הרבה לוחות, והמשקלים צריכים להתאים לכולם יחד.</p>
+    <figure class="video" data-video="B3w5Zzuqi-E">
+      <button type="button" class="video-play"><span class="tri" aria-hidden="true"></span><span><strong class="ltr">Gradient Descent</strong><span class="by">Cornell CS 5787, Volodymyr Kuleshov</span></span></button>
+      <figcaption>העיקרון שמאחורי LMS, באנגלית. לא כולל את דוגמת Checkers. <a href="https://www.youtube.com/watch?v=B3w5Zzuqi-E" target="_blank" rel="noopener">פתיחה ב-YouTube</a></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="sec" id="map">
+  <h2>שתי החלטות בכל אלגוריתם</h2>
+  <p class="src">מצגת ML1, עמודים 42 עד 44</p>
+  <div class="prose">
+    <p>כל שיטת למידה בקורס מורכבת משתי בחירות: באיזה ייצוג משתמשים, ואיך מחפשים בתוכו. אפשר לחזור לטבלה הזאת בכל פרק.</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">שיטה</th><th scope="col">ייצוג</th><th scope="col">חיפוש</th></tr></thead>
+      <tbody>
+        <tr><td><a href="trees.html">Decision Trees</a></td><td>עץ של שאלות</td><td>Divide and Conquer</td></tr>
+        <tr><td><a href="naive-bayes.html">Naive Bayes</a></td><td>הסתברויות</td><td>ספירת דוגמאות</td></tr>
+        <tr><td><a href="knn.html">kNN</a></td><td>הדוגמאות עצמן</td><td>חיפוש שכנים בזמן החיזוי</td></tr>
+        <tr><td><a href="svm.html">SVM</a></td><td>פונקציה מספרית</td><td>Quadratic Programming</td></tr>
+        <tr><td>LMS</td><td>פונקציה לינארית</td><td>Gradient Descent</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section class="sec" id="practice">
+  <h2>תרגול</h2>
+  <p class="src">השאלות והתרגילים הם תוספת לימודית ולא חלק מהמצגת</p>
+  <div class="prose">
+    <h3>תרגילים לפתרון ביד</h3>
+    <details class="ask"><summary>1. פונקציה על 3 קלטים בינאריים. ראינו 5 קלטים שונים, בלי סתירות. כמה פונקציות עדיין מתאימות?</summary><p>יש 2 בחזקת 3, כלומר 8 קלטים. נשארו 3 קלטים בלי תשובה, ולכן 2 בחזקת 3, כלומר 8 פונקציות.</p></details>
+    <details class="ask"><summary>2. <span class="ltr">f=(1,2)</span>, המשקלים (0.5,1), היעד 4 ו-<span class="ltr">c=0.1</span>. בצעו עדכון LMS אחד.</summary><p>הפלט הוא <span class="ltr">0.5 + 2 = 2.5</span>, והשגיאה 1.5. המשקלים החדשים: <span class="ltr">0.5 + 0.1·1·1.5 = 0.65</span>, ו-<span class="ltr">1 + 0.1·2·1.5 = 1.3</span>. הפלט החדש הוא 3.25, קרוב יותר ל-4.</p></details>
+    <details class="ask"><summary>3. הגדירו T, P ו-E למערכת שמסננת Spam.</summary><p>T: לסווג הודעה כ-Spam או לא. P: אחוז ההודעות שסווגו נכון, ורצוי למדוד בנפרד הודעות תקינות שנחסמו. E: הודעות שמשתמשים סימנו.</p></details>
+
+    <h3>שאלות</h3>
+    <div id="quiz-list" class="wide"></div>
+    <p class="score" id="quiz-score" aria-live="polite"></p>
+    <button type="button" class="btn ghost" id="quiz-reset">ניקוי התשובות</button>
+
+    <h3>כרטיסיות</h3>
+    <div class="flash">
+      <button type="button" class="card" id="card" aria-live="polite"></button>
+      <div class="row">
+        <button type="button" class="btn" id="card-yes">ידעתי</button>
+        <button type="button" class="btn ghost" id="card-no">לחזור לזה</button>
+        <span class="muted" id="card-left"></span>
+      </div>
+    </div>
+  </div>
+</section>
+<nav class="next" aria-label="מעבר בין פרקים"><a class="btn ghost" href="../index.html">מפת הקורס</a><a class="btn" href="version-space.html">הבא: Version Space</a></nav>
+</div>
+</div>
+</main>
+
+<footer class="colophon"><div class="wrap">
+  <p>אתר לימוד של סטודנט, לא אתר רשמי של הקורס. הפרק מבוסס על מצגת ML1 של ד"ר מיכל חלמיש, שמבוססת בחלקה על שקפים של Geoffrey Hinton ועל איורים של Christopher Bishop. ההסברים נוסחו מחדש, בעזרת Claude.</p>
+  <p><a href="../index.html">חזרה למפת הקורס</a></p>
+</div></footer>
+<script src="../assets/js/chapter.js"></script>
+<script src="../assets/js/intro.js"></script>
+<script src="../assets/js/intro-practice.js"></script>
+</body>
+</html>

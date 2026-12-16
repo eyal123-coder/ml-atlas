@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SVM, אטלס למידת מכונה</title>
+<meta name="description" content="פרק אינטראקטיבי על Support Vector Machines: margin, Soft Margin, C ו-kernels.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%237cc4f5' d='M0 0h18l-6 32H0z'/%3E%3Cpath fill='%23ffc83d' d='M18 0h14v18l-17-2z'/%3E%3Cpath fill='%237fd8b0' d='M15 16l17 2v14H12z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/core.js"></script>
+</head>
+<body data-chapter="svm">
+<a class="skip" href="#margin">דילוג לתוכן הפרק</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="../index.html">אטלס למידת מכונה</a>
+  <span class="spacer"></span>
+  <a class="hide-s" href="#practice">תרגול</a>
+  <button class="plain" type="button" data-theme-toggle>מצב כהה</button>
+</div></header>
+
+<main>
+<div class="ch-hero" style="background:var(--dist)"><div class="wrap">
+  <h1>Support Vector Machines</h1>
+  <p>מכל הקווים שמפרידים בין שתי קבוצות, SVM בוחר את זה שמשאיר הכי הרבה מקום משני הצדדים. גררו נקודות ובדקו אילו מהן באמת קובעות.</p>
+</div></div>
+
+<section class="lab" id="lab" aria-label="מעבדה"><div class="wrap lab-in">
+  <div>
+    <div id="sv-plane"></div>
+    <p id="sv-say" class="say-2" aria-live="polite" style="margin-top:12px"></p>
+    <p class="note">לחיצה מוסיפה נקודה, וגרירה מזיזה. הקו העבה הוא הגבול, והמקווקווים הם שולי ה-margin.</p>
+  </div>
+  <div class="controls">
+    <div class="range"><label for="sv-c">המחיר של חריגה, C</label><input type="range" id="sv-c" min="0" max="5" step="1" value="4"><output id="sv-c-out" for="sv-c"></output></div>
+<fieldset class="seg"><legend>Kernel</legend><div class="opts"><label><input type="radio" name="kernel" value="linear" checked><span>Linear</span></label><label><input type="radio" name="kernel" value="poly"><span>Polynomial</span></label><label><input type="radio" name="kernel" value="rbf"><span>RBF</span></label></div></fieldset>
+
+    <div id="sv-sigma"><div class="range"><label for="sv-s">σ, הרוחב של RBF</label><input type="range" id="sv-s" min="0.3" max="5" step="0.1" value="1.5"><output id="sv-s-out" for="sv-s"></output></div>
+</div>
+    <div id="sv-degree"><div class="range"><label for="sv-d">דרגת הפולינום</label><input type="range" id="sv-d" min="2" max="6" step="1" value="3"><output id="sv-d-out" for="sv-d"></output></div>
+</div>
+    <fieldset class="seg"><legend>מה עושה לחיצה</legend><div class="opts"><label><input type="radio" name="svtool" value="0" checked><span>מוסיפה כחול</span></label><label><input type="radio" name="svtool" value="1"><span>מוסיפה כתום</span></label><label><input type="radio" name="svtool" value="del"><span>מוחקת</span></label></div></fieldset>
+
+    <div class="tally"><div><b id="sv-n"></b>Support Vectors</div><div><b id="sv-wrong"></b>טעויות</div><div><b id="sv-m"></b>רוחב ה-margin</div></div>
+    <p class="note"><span class="ltr" id="sv-eq"></span></p>
+    <div class="row"><div class="row"><label for="sv-set" class="ctl-label" style="margin:0">נתונים</label><select id="sv-set"><option value="clean">ניתנים להפרדה</option><option value="outlier">נקודה חריגה</option><option value="mixed">חופפים</option><option value="ring">טבעת</option></select></div>
+<button type="button" class="btn ghost" id="sv-reset">איפוס</button></div>
+  </div>
+</div></section>
+
+<div class="wrap chapter">
+<nav class="toc" aria-label="חלקי הפרק">
+  <ol>
+    <li><a href="#margin">margin</a></li>
+    <li><a href="#width">חישוב הרוחב</a></li>
+    <li><a href="#qp">אופטימיזציה</a></li>
+    <li><a href="#soft">Soft Margin ו-C</a></li>
+    <li><a href="#higher">לעלות ממד</a></li>
+    <li><a href="#kernel">Kernel Trick</a></li>
+    <li><a href="#real">SVM בפועל</a></li>
+    <li><a href="#practice">תרגול</a></li>
+  </ol>
+  <p class="muted" id="toc-count" style="margin-top:12px"></p>
+</nav>
+
+<div>
+<section class="sec" id="margin">
+  <h2>הקו עם הכי הרבה מקום</h2>
+  <p class="src">מצגת ML7B, עמודים 2 עד 10</p>
+  <div class="prose">
+    <p>כשאפשר להפריד בין שתי Classes בקו, אפשר לרוב לעשות זאת באינסוף קווים. SVM בוחר את הקו שאפשר לעבות הכי הרבה לפני שהוא נוגע בנקודה. רוחב הרצועה הזאת הוא ה-<strong>margin</strong>.</p>
+    <p>הנקודות שהרצועה נשענת עליהן הן ה-<strong>Support Vectors</strong>. הזיזו במעבדה נקודה רחוקה: שום דבר לא קורה. הזיזו נקודה מוקפת: הגבול זז איתה.</p>
+    <h3>למה דווקא margin רחב</h3>
+    <ul>
+      <li>אם טעינו מעט במיקום הגבול, זה נותן את הסיכוי הקטן ביותר לטעות בסיווג.</li>
+      <li>הפתרון לא משתנה כשמוחקים נקודה שאינה Support Vector, ולכן קל לבצע Leave-One-Out.</li>
+      <li>יש תיאוריה (VC dimension) שתומכת בזה.</li>
+      <li>בפועל זה עובד טוב מאוד.</li>
+    </ul>
+    <figure class="video" data-video="efR1C6CvhmE">
+      <button type="button" class="video-play"><span class="tri" aria-hidden="true"></span><span><strong class="ltr">SVM Part 1: Main Ideas</strong><span class="by">StatQuest, Josh Starmer</span></span></button>
+      <figcaption>margin, Soft Margin ו-kernels, באנגלית. הסרטון לא הופיע בסיכומים הקודמים. <a href="https://www.youtube.com/watch?v=efR1C6CvhmE" target="_blank" rel="noopener">פתיחה ב-YouTube</a></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="sec" id="width">
+  <h2>רוחב ה-margin</h2>
+  <p class="src">מצגת ML7B, עמודים 11 עד 20</p>
+  <div class="prose">
+    <p>מסווגים לפי הסימן של <span class="ltr">w·x+b</span>. קובעים את הסקלה כך שהשוליים יהיו בדיוק 1 ו-1−:</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">מישור</th><th scope="col">משוואה</th></tr></thead>
+      <tbody>
+        <tr><td>Plus-plane</td><td><span class="ltr">w·x + b = +1</span></td></tr>
+        <tr><td>הגבול</td><td><span class="ltr">w·x + b = 0</span></td></tr>
+        <tr><td>Minus-plane</td><td><span class="ltr">w·x + b = −1</span></td></tr>
+      </tbody>
+    </table></div>
+    <p>w מאונך לשני המישורים. לכן מנקודה x⁻ על ה-minus-plane מגיעים לנקודה הקרובה ב-plus-plane בהליכה בכיוון w: <span class="ltr">‏x⁺ = x⁻ + λw</span>. מציבים:</p>
+    <div class="formula"><math display="block"><mrow><mi>w</mi><mo>&#x000B7;</mo><mo stretchy="false">(</mo><msup><mi>x</mi><mo>&#x02212;</mo></msup><mo>&#x0002B;</mo><mi>&#x003BB;</mi><mi>w</mi><mo stretchy="false">)</mo><mo>&#x0002B;</mo><mi>b</mi><mo>&#x0003D;</mo><mn>1</mn><mtext>&#x000A0;</mtext><mo>&#x021D2;</mo><mtext>&#x000A0;</mtext><mo>&#x02212;</mo><mn>1</mn><mo>&#x0002B;</mo><mi>&#x003BB;</mi><mspace width="0.167em" /><mi>w</mi><mo>&#x000B7;</mo><mi>w</mi><mo>&#x0003D;</mo><mn>1</mn><mtext>&#x000A0;</mtext><mo>&#x021D2;</mo><mtext>&#x000A0;</mtext><mi>&#x003BB;</mi><mo>&#x0003D;</mo><mfrac><mrow><mn>2</mn></mrow><mrow><mi>w</mi><mo>&#x000B7;</mo><mi>w</mi></mrow></mfrac></mrow></math></div>
+    <div class="formula"><math display="block"><mrow><mi>M</mi><mo>&#x0003D;</mo><mo stretchy="false">&#x0007C;</mo><mi>&#x003BB;</mi><mi>w</mi><mo stretchy="false">&#x0007C;</mo><mo>&#x0003D;</mo><mi>&#x003BB;</mi><msqrt><mrow><mi>w</mi><mo>&#x000B7;</mo><mi>w</mi></mrow></msqrt><mo>&#x0003D;</mo><mfrac><mrow><mn>2</mn></mrow><mrow><msqrt><mrow><mi>w</mi><mo>&#x000B7;</mo><mi>w</mi></mrow></msqrt></mrow></mfrac></mrow></math></div>
+    <p>w קצר נותן margin רחב. בדקו במעבדה עם kernel לינארי: חשבו 2 חלקי האורך של w, והשוו לרוחב שמוצג.</p>
+  </div>
+</section>
+
+<section class="sec" id="qp">
+  <h2>לאמן זה לפתור אופטימיזציה</h2>
+  <p class="src">מצגת ML7B, עמודים 21 עד 26</p>
+  <div class="prose">
+    <div class="formula"><math display="block"><mrow><msub><mo>min</mo><mrow><mi>w</mi><mo>&#x0002C;</mo><mi>b</mi></mrow></msub><mtext>&#x000A0;</mtext><mi>w</mi><mo>&#x000B7;</mo><mi>w</mi></mrow></math></div>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">לכל נקודה עם</th><th scope="col">דורשים</th></tr></thead>
+      <tbody>
+        <tr><td><span class="ltr">y = +1</span></td><td><span class="ltr">w·x + b ≥ 1</span></td></tr>
+        <tr><td><span class="ltr">y = −1</span></td><td><span class="ltr">w·x + b ≤ −1</span></td></tr>
+      </tbody>
+    </table></div>
+    <p>זו בעיית <strong>Quadratic Programming</strong>: פונקציה ריבועית ואילוצים לינאריים, אחד לכל נקודה. לפי המצגת לא צריך לדעת איך פותרים אותה, רק איך מנסחים. הבעיה קמורה, ולכן יש פתרון גלובלי יחיד ולא תלויים בהתחלה אקראית.</p>
+  </div>
+</section>
+
+<section class="sec" id="soft">
+  <h2>כשאי אפשר להפריד</h2>
+  <p class="src">מצגת ML7B, עמודים 27 עד 32</p>
+  <div class="prose">
+    <p>בנתונים רועשים אין קו שמקיים את כל האילוצים. מאפשרים לכל נקודה לחרוג ב-ε ומשלמים על זה:</p>
+    <div class="formula"><math display="block"><mrow><mo>min</mo><mtext>&#x000A0;</mtext><mfrac><mrow><mn>1</mn></mrow><mrow><mn>2</mn></mrow></mfrac><mi>w</mi><mo>&#x000B7;</mo><mi>w</mi><mo>&#x0002B;</mo><mi>C</mi><munderover><mo>&#x02211;</mo><mrow><mi>k</mi><mo>&#x0003D;</mo><mn>1</mn></mrow><mrow><mi>R</mi></mrow></munderover><msub><mi>&#x003B5;</mi><mi>k</mi></msub></mrow></math></div>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">לכל נקודה עם</th><th scope="col">דורשים</th></tr></thead>
+      <tbody>
+        <tr><td><span class="ltr">y = +1</span></td><td><span class="ltr">w·x + b ≥ 1 − ε</span></td></tr>
+        <tr><td><span class="ltr">y = −1</span></td><td><span class="ltr">w·x + b ≤ −1 + ε</span></td></tr>
+        <tr><td>כל נקודה</td><td><span class="ltr">ε ≥ 0</span></td></tr>
+      </tbody>
+    </table></div>
+    <p>השורה האחרונה היא "הבאג" שהמצגת שואלת עליו בעמוד 31. בלעדיה ε יכול להיות שלילי, ונקודות רחוקות היו מקבלות פרס ומקזזות טעויות. בסך הכול יש 2R אילוצים ו-<span class="ltr">m+1+R</span> משתנים.</p>
+    <h3>מה עושה C</h3>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">C קטן</th><th scope="col">C גדול</th></tr></thead>
+      <tbody>
+        <tr><td>margin רחב</td><td>margin צר</td></tr>
+        <tr><td>סלחן לחריגות</td><td>כל חריגה יקרה</td></tr>
+        <tr><td>סכנה של Underfitting</td><td>סכנה של Overfitting</td></tr>
+      </tbody>
+    </table></div>
+    <p><button type="button" class="btn ghost" data-sv="outlier,5">נקודה חריגה, <span class="ltr">C=1000</span></button> <button type="button" class="btn ghost" data-sv="outlier,1">אותה נקודה, <span class="ltr">C=0.1</span></button></p>
+    <details class="ask"><summary>הנתונים ניתנים להפרדה. האם תמיד נבחר C גדול מאוד?</summary><p>לא. נקודה חריגה אחת יכולה לכווץ מאוד את ה-margin. לפעמים עדיף לאפשר לה לחרוג ולקבל גבול יציב יותר. בוחרים C לפי Validation.</p></details>
+  </div>
+</section>
+
+<section class="sec" id="higher">
+  <h2>לעלות ממד</h2>
+  <p class="src">מצגת ML7B, עמודים 33 עד 40</p>
+  <div class="prose">
+    <p>לפעמים הבעיה אינה רעש, אלא הצורה. המצגת מציגה נקודות על ישר, שבהן Class אחת נמצאת באמצע והשנייה משני הצדדים. מוסיפים ממד: כל x הופך לזוג (x, x²).</p>
+    <div class="inset wide">
+      <h3 class="lab-title">להרים את הישר</h3>
+      <p class="note">הזיזו את המחוון כדי להעלות כל נקודה לגובה x².</p>
+      <div class="lab-in">
+        <svg id="lift" class="board" viewBox="0 0 1000 450" role="img" aria-label="נקודות על ישר שעולות לפרבולה"></svg>
+        <div class="controls"><div class="range"><label for="lift-t">גובה</label><input type="range" id="lift-t" min="0" max="100" step="5" value="0"><output id="lift-t-out" for="lift-t"></output></div>
+<p id="lift-say" aria-live="polite" class="say-2"></p></div>
+      </div>
+    </div>
+    <p>קו ישר במרחב החדש הוא גבול מעוקל במרחב המקורי. אפשר להשתמש בפולינומים של ה-Features, בפונקציות רדיאליות (RBF) או ב-sigmoid.</p>
+    <p>הבעיה היא הגודל. כל האיברים הריבועיים של m Features הם בערך <span class="ltr">m²/2</span> ממדים. עם 100 Features ופולינום מדרגה 4 מגיעים למיליוני איברים.</p>
+  </div>
+</section>
+
+<section class="sec" id="kernel">
+  <h2>Kernel Trick</h2>
+  <p class="src">מצגת ML7B, עמודים 41 עד 48</p>
+  <div class="prose">
+    <p>בניסוח הדואלי של הבעיה, הנתונים מופיעים רק בתוך מכפלות פנימיות <span class="ltr">Φ(a)·Φ(b)</span>. ומתברר שאת המכפלה הזאת אפשר לחשב בלי לבנות את Φ:</p>
+    <div class="formula"><math display="block"><mrow><mi>&#x003A6;</mi><mo stretchy="false">(</mo><mi>a</mi><mo stretchy="false">)</mo><mo>&#x000B7;</mo><mi>&#x003A6;</mi><mo stretchy="false">(</mo><mi>b</mi><mo stretchy="false">)</mo><mo>&#x0003D;</mo><mo stretchy="false">(</mo><mi>a</mi><mo>&#x000B7;</mo><mi>b</mi><mo>&#x0002B;</mo><mn>1</mn><msup><mo stretchy="false">)</mo><mn>2</mn></msup></mrow></math></div>
+    <p>דוגמה: <span class="ltr">a=(1,2)</span>, <span class="ltr">b=(3,1)</span>. הדרך הקצרה: <span class="ltr">a·b = 5</span>, ולכן <span class="ltr">(5+1)² = 36</span>. הדרך הארוכה, בעזרת כל האיברים של Φ:</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">איברים</th><th scope="col">חישוב</th><th scope="col">ערך</th></tr></thead>
+      <tbody>
+        <tr><td>קבוע</td><td>1</td><td>1</td></tr>
+        <tr><td>לינאריים</td><td><span class="ltr">2·(1·3 + 2·1)</span></td><td>10</td></tr>
+        <tr><td>ריבועיים</td><td><span class="ltr">1²·3² + 2²·1²</span></td><td>13</td></tr>
+        <tr><td>מכפלה צולבת</td><td><span class="ltr">2·(1·2)·(3·1)</span></td><td>12</td></tr>
+        <tr><td><strong>סכום</strong></td><td></td><td><strong>36</strong></td></tr>
+      </tbody>
+    </table></div>
+    <p>העלות נשארת כמו של מכפלה פנימית רגילה, בכל דרגה:</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">פולינום</th><th scope="col">במפורש, 100 Features</th><th scope="col">עם kernel</th></tr></thead>
+      <tbody>
+        <tr><td>דרגה 2</td><td><span class="ltr">2,500·R²</span></td><td><span class="ltr">50·R²</span></td></tr>
+        <tr><td>דרגה 3</td><td><span class="ltr">83,000·R²</span></td><td><span class="ltr">50·R²</span></td></tr>
+        <tr><td>דרגה 4</td><td><span class="ltr">1,960,000·R²</span></td><td><span class="ltr">50·R²</span></td></tr>
+      </tbody>
+    </table></div>
+    <p>אלה מספרי הפעולות לבניית מטריצת הדמיון, כאשר R הוא מספר הדוגמאות (עמוד 47).</p>
+    <h3>Kernels נפוצים</h3>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">Kernel</th><th scope="col">נוסחה</th><th scope="col">פרמטרים</th></tr></thead>
+      <tbody>
+        <tr><td>Polynomial</td><td><span class="ltr">(a·b + 1)ᵈ</span></td><td>d</td></tr>
+        <tr><td>RBF</td><td><span class="ltr">exp(−|a−b|² / 2σ²)</span></td><td>σ</td></tr>
+        <tr><td>Sigmoid</td><td><span class="ltr">tanh(κ·a·b − δ)</span></td><td>κ, δ</td></tr>
+      </tbody>
+    </table></div>
+    <p><button type="button" class="btn ghost" data-sv="ring,3,rbf">טבעת עם RBF</button> <button type="button" class="btn ghost" data-sv="ring,3,linear">אותה טבעת עם Linear</button></p>
+    <p>ב-RBF, σ קטן נותן לכל נקודה השפעה מקומית מאוד, והגבול מקיף נקודות בודדות. הקטינו את σ ל-0.3 וראו Overfitting. ב-scikit-learn הפרמטר נקרא gamma, והוא שווה ל-1 חלקי 2σ².</p>
+  </div>
+</section>
+
+<section class="sec" id="real">
+  <h2>SVM בפועל</h2>
+  <p class="src">מצגת ML7B, עמודים 49 עד 55</p>
+  <div class="prose">
+    <h3>יתרונות</h3>
+    <ul>
+      <li>הפתרון תלוי רק ב-Support Vectors.</li>
+      <li>מתאים להרבה Features, כי הסיבוכיות לא תלויה בממד של המרחב החדש.</li>
+      <li>Soft margin עוזר לשלוט ב-Overfitting.</li>
+      <li>בעיה קמורה עם פתרון גלובלי.</li>
+    </ul>
+    <h3>חולשות</h3>
+    <ul>
+      <li>רגיש לרעש: מספר קטן של Labels שגויים יכול לפגוע מאוד.</li>
+      <li>מפריד רק בין שתי Classes. ל-m Classes מאמנים m מסווגים, כל אחד מול השאר, ובוחרים את זה שנתן את הערך הגבוה ביותר.</li>
+      <li>צריך לבחור kernel ופרמטרים. מתחילים מ-RBF או מפולינום, ובוחרים לפי Validation או Cross-Validation.</li>
+    </ul>
+    <h3>סיווג טקסט</h3>
+    <p>מסמך מיוצג כווקטור של מילים (bag of words). יש אלפי ממדים, רוב הערכים אפס, ומעט Features לא רלוונטיים. בעיות כאלה ניתנות לרוב להפרדה לינארית, ולכן SVM מתאים להן. שימושים נוספים: תמונות, כתב יד וסיווג חלבונים.</p>
+  </div>
+</section>
+
+<section class="sec" id="practice">
+  <h2>תרגול</h2>
+  <p class="src">השאלות והתרגילים הם תוספת לימודית ולא חלק מהמצגת</p>
+  <div class="prose">
+    <h3>תרגילים לפתרון ביד</h3>
+    <details class="ask"><summary>1. <span class="ltr">w=(1,1)</span>, <span class="ltr">b=−3</span>. סווגו את (3,2) ואת (1,1), וחשבו את רוחב ה-margin.</summary><p><span class="ltr">3+2−3 = 2</span>, ולכן <span class="ltr">+1</span>. <span class="ltr">1+1−3 = −1</span>, ולכן <span class="ltr">−1</span>, והנקודה נמצאת בדיוק על השוליים. הרוחב: <span class="ltr">2/√2</span>, כ-1.414.</p></details>
+    <details class="ask"><summary>2. שתי נקודות: (1,1) עם <span class="ltr">y=−1</span> ו-(3,3) עם <span class="ltr">y=+1</span>. מצאו את ה-SVM הלינארי.</summary><p>הגבול הוא האנך האמצעי, <span class="ltr">x₁+x₂=4</span>. דורשים <span class="ltr">w·(3,3)+b=1</span> ו-<span class="ltr">w·(1,1)+b=−1</span>. מתקבל <span class="ltr">w=(0.5,0.5)</span>, <span class="ltr">b=−2</span>. הרוחב הוא <span class="ltr">2/√0.5</span>, כ-2.828, שהוא בדיוק המרחק בין הנקודות.</p></details>
+    <details class="ask"><summary>3. הנקודה (1,1) עם <span class="ltr">y=+1</span>, והמודל הוא <span class="ltr">w=(0.5,0.5)</span>, <span class="ltr">b=−1.5</span>. מה ε שלה?</summary><p><span class="ltr">w·x+b = −0.5</span>. צריך להגיע ל-1, ולכן <span class="ltr">ε = 1.5</span>. הערך גדול מ-1, כלומר הנקודה גם מסווגת לא נכון.</p></details>
+    <details class="ask"><summary>4. חשבו <span class="ltr">K(a,b)=(a·b+1)³</span> עבור <span class="ltr">a=(1,0)</span>, <span class="ltr">b=(1,5)</span>.</summary><p><span class="ltr">a·b = 1</span>, ולכן <span class="ltr">(1+1)³ = 8</span>.</p></details>
+
+    <h3>שאלות</h3>
+    <div id="quiz-list" class="wide"></div>
+    <p class="score" id="quiz-score" aria-live="polite"></p>
+    <button type="button" class="btn ghost" id="quiz-reset">ניקוי התשובות</button>
+
+    <h3>כרטיסיות</h3>
+    <div class="flash">
+      <button type="button" class="card" id="card" aria-live="polite"></button>
+      <div class="row">
+        <button type="button" class="btn" id="card-yes">ידעתי</button>
+        <button type="button" class="btn ghost" id="card-no">לחזור לזה</button>
+        <span class="muted" id="card-left"></span>
+      </div>
+    </div>
+  </div>
+</section>
+<nav class="next" aria-label="מעבר בין פרקים"><a class="btn ghost" href="knn.html">הקודם: kNN</a><a class="btn" href="../index.html">חזרה למפת הקורס</a></nav>
+</div>
+</div>
+</main>
+
+<footer class="colophon"><div class="wrap">
+  <p>אתר לימוד של סטודנט, לא אתר רשמי של הקורס. הפרק מבוסס על מצגת ML7B של ד"ר מיכל חלמיש, שהותאמה מהשקפים של <a href="http://www.cs.cmu.edu/~awm/tutorials">Andrew W. Moore</a>. ההסברים נוסחו מחדש, בעזרת Claude.</p>
+  <p><a href="../index.html">חזרה למפת הקורס</a></p>
+</div></footer>
+<script src="../assets/js/chapter.js"></script>
+<script src="../assets/js/plane.js"></script>
+<script src="../assets/js/svm.js"></script>
+<script src="../assets/js/svm-practice.js"></script>
+</body>
+</html>

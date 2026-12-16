@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>אטלס למידת מכונה</title>
+<meta name="description" content="אתר לימוד אינטראקטיבי לקורס למידת מכונה יישומית: הסברים, מעבדות שרצות בדפדפן ותרגול.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%237cc4f5' d='M0 0h18l-6 32H0z'/%3E%3Cpath fill='%23ffc83d' d='M18 0h14v18l-17-2z'/%3E%3Cpath fill='%237fd8b0' d='M15 16l17 2v14H12z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/css/site.css">
+<script src="assets/js/core.js"></script>
+</head>
+<body>
+<a class="skip" href="#route-h">דילוג לרשימת הפרקים</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="index.html">אטלס למידת מכונה</a>
+  <span class="spacer"></span>
+  <a class="hide-s" href="#route-h">כל הפרקים</a>
+  <button class="plain" type="button" data-theme-toggle>מצב כהה</button>
+</div></header>
+
+<main>
+  <div class="wrap home-head">
+    <h1>למידת מכונה יישומית</h1>
+    <p>המפה הזאת היא מודל 1NN. כל נושא בקורס הוא נקודה, וכל מקום במפה שייך לנושא הקרוב אליו ביותר. הזיזו את הסמן ובחרו נושא.</p>
+  </div>
+  <div class="atlas"><svg id="atlas" role="group" aria-label="מפת נושאי הקורס"></svg></div>
+  <div class="wrap">
+    <div class="readout" id="readout"></div>
+    <ul class="legend" id="legend" aria-label="מקרא צבעים"></ul>
+  </div>
+
+  <section class="route wrap">
+    <h2 id="route-h">הפרקים לפי סדר הקורס</h2>
+    <ol id="route"></ol>
+  </section>
+</main>
+
+<footer class="colophon"><div class="wrap">
+  <p>אתר לימוד של סטודנט, לא אתר רשמי של הקורס. התוכן מבוסס על מצגות הקורס של ד"ר מיכל חלמיש, וההסברים נוסחו מחדש. בנה אייל, בעזרת Claude.</p>
+  <p>ההתקדמות נשמרת רק בדפדפן הזה. מיקום הנושאים על המפה הוא סידור לימודי, לא תוצאה של חישוב.</p>
+</div></footer>
+<script src="assets/js/chapters.js"></script>
+<script src="assets/js/home.js"></script>
+</body>
+</html>

@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>K-Means ו-HAC, אטלס למידת מכונה</title>
+<meta name="description" content="פרק אינטראקטיבי על Clustering: K-Means צעד אחר צעד, SSE, בחירת מרכזים ו-HAC.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%237cc4f5' d='M0 0h18l-6 32H0z'/%3E%3Cpath fill='%23ffc83d' d='M18 0h14v18l-17-2z'/%3E%3Cpath fill='%237fd8b0' d='M15 16l17 2v14H12z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/core.js"></script>
+</head>
+<body data-chapter="kmeans">
+<a class="skip" href="#what">דילוג לתוכן הפרק</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="../index.html">אטלס למידת מכונה</a>
+  <span class="spacer"></span>
+  <a class="hide-s" href="#practice">תרגול</a>
+  <button class="plain" type="button" data-theme-toggle>מצב כהה</button>
+</div></header>
+
+<main>
+<div class="ch-hero" style="background:var(--clust)"><div class="wrap">
+  <h1>K-Means ו-HAC</h1>
+  <p>אין תוויות, רק נקודות. הפעילו את K-Means צעד אחר צעד, ובדקו מה קורה כשמתחילים ממרכזים לא מוצלחים.</p>
+</div></div>
+
+<section class="lab" id="lab" aria-label="מעבדה"><div class="wrap lab-in">
+  <div>
+    <div id="km-plane"></div>
+    <p id="km-say" class="say-2" aria-live="polite" style="margin-top:12px"></p>
+  </div>
+  <div class="controls">
+    <div class="row"><button type="button" class="btn" id="km-step">שיוך הנקודות</button><button type="button" class="btn ghost" id="km-play">הפעלה</button><button type="button" class="btn ghost" id="km-seeds">מרכזים אקראיים</button></div>
+    <div class="range"><label for="km-k">מספר הקבוצות, K</label><input type="range" id="km-k" min="2" max="8" step="1" value="3"><output id="km-k-out" for="km-k"></output></div>
+<div class="row"><label for="km-set" class="ctl-label" style="margin:0">נתונים</label><select id="km-set"><option value="blobs">שלוש קבוצות</option><option value="pairs">ארבעה זוגות של קבוצות</option><option value="moons">שני סהרונים</option></select></div>
+
+    <div class="tally"><div><b id="km-sse"></b>SSE</div><div><b id="km-round"></b>איטרציות</div></div>
+    <svg class="chart" id="km-chart" role="img" aria-label="SSE אחרי כל צעד"></svg>
+    <button type="button" class="btn ghost" id="km-best">הטוב מתוך 50 התחלות</button>
+  </div>
+</div></section>
+
+<div class="wrap chapter">
+<nav class="toc" aria-label="חלקי הפרק">
+  <ol>
+    <li><a href="#what">קבוצות בלי תוויות</a></li>
+    <li><a href="#hac">HAC</a></li>
+    <li><a href="#kmeans">K-Means</a></li>
+    <li><a href="#seeds">מרכזים התחלתיים</a></li>
+    <li><a href="#extra">שיפורים מעשיים</a></li>
+    <li><a href="#practice">תרגול</a></li>
+  </ol>
+  <p class="muted" id="toc-count" style="margin-top:12px"></p>
+</nav>
+
+<div>
+<section class="sec" id="what">
+  <h2>קבוצות בלי תוויות</h2>
+  <p class="src">מצגת ML5, עמודים 2 עד 6</p>
+  <div class="prose">
+    <p>ב-Clustering מקבלים דוגמאות בלי Labels, ומחלקים אותן לקבוצות: דוגמאות באותה קבוצה דומות, ודוגמאות מקבוצות שונות שונות זו מזו. המטרה היא לגלות קטגוריות שלא הגדרנו מראש.</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">גישה</th><th scope="col">איך עובדת</th><th scope="col">צריך לבחור K מראש?</th></tr></thead>
+      <tbody>
+        <tr><td>Agglomerative</td><td>מתחילה מנקודות בודדות ומחברת</td><td>לא</td></tr>
+        <tr><td>Divisive</td><td>מתחילה מהכול ומחלקת</td><td>תלוי בשיטה</td></tr>
+        <tr><td>Direct, למשל K-Means</td><td>מחלקת ישירות ל-K קבוצות</td><td>כן</td></tr>
+      </tbody>
+    </table></div>
+    <p>אם לא יודעים את K, אפשר להריץ כמה ערכים ולבחור לפי מדד איכות של החלוקה.</p>
+    <figure class="video" data-video="jl1_YiOA3xQ">
+      <button type="button" class="video-play"><span class="tri" aria-hidden="true"></span><span><strong class="ltr">Introduction to Unsupervised Learning</strong><span class="by">Cornell CS 5787, Volodymyr Kuleshov</span></span></button>
+      <figcaption>הרקע ל-Unsupervised Learning, באנגלית. <a href="https://www.youtube.com/watch?v=jl1_YiOA3xQ" target="_blank" rel="noopener">פתיחה ב-YouTube</a></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="sec" id="hac">
+  <h2>HAC: לחבר את הקרובים</h2>
+  <p class="src">מצגת ML5, עמודים 7 עד 16</p>
+  <div class="prose">
+    <ol>
+      <li>כל נקודה היא קבוצה.</li>
+      <li>מוצאים את שתי הקבוצות הדומות ביותר ומחברים אותן.</li>
+      <li>חוזרים עד שנשארת קבוצה אחת.</li>
+    </ol>
+    <p>ההיסטוריה של החיבורים היא עץ, <strong>Dendrogram</strong>. חיתוך בגובה מסוים נותן חלוקה לקבוצות. השאלה היא איך מודדים דמיון בין קבוצות:</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">שיטה</th><th scope="col">לפי מה</th><th scope="col">נטייה</th></tr></thead>
+      <tbody>
+        <tr><td>Single Link</td><td>הזוג הקרוב ביותר</td><td>שרשראות ארוכות</td></tr>
+        <tr><td>Complete Link</td><td>הזוג הרחוק ביותר</td><td>קבוצות קומפקטיות</td></tr>
+        <tr><td>Group Average</td><td>כל הזוגות בקבוצה המאוחדת</td><td>פשרה בין השתיים</td></tr>
+      </tbody>
+    </table></div>
+    <div class="inset wide">
+      <h3 class="lab-title">לבנות את העץ</h3>
+      <p class="note">הזיזו את מספר החיבורים, והשוו בין השיטות על אותן נקודות. כאן משתמשים במרחק, ולכן מחברים בכל צעד את המרחק הקטן ביותר.</p>
+      <div class="lab-in">
+        <div>
+          <div id="hac-plane"></div>
+        </div>
+        <div class="controls">
+          <div class="range"><label for="hac-at">מספר החיבורים</label><input type="range" id="hac-at" min="0" max="11" step="1" value="9"><output id="hac-at-out" for="hac-at"></output></div>
+<fieldset class="seg"><legend>שיטה</legend><div class="opts"><label><input type="radio" name="link" value="single" checked><span>Single</span></label><label><input type="radio" name="link" value="complete"><span>Complete</span></label><label><input type="radio" name="link" value="average"><span>Average</span></label></div></fieldset>
+<div class="row"><label for="hac-set" class="ctl-label" style="margin:0">נתונים</label><select id="hac-set"><option value="chain">שרשרת</option><option value="blobs">שלוש קבוצות</option></select></div>
+
+          <div class="tally"><div><b id="hac-n"></b>קבוצות</div></div>
+          <p id="hac-say" class="say-2" aria-live="polite"></p>
+          <svg class="tree" id="hac-tree" role="img" aria-label="Dendrogram"></svg>
+        </div>
+      </div>
+    </div>
+    <h3>סיבוכיות</h3>
+    <p>בהתחלה מחשבים דמיון בין כל הזוגות, <span class="ltr">O(n²)</span>. אחרי כל חיבור צריך לעדכן את הדמיון של הקבוצה החדשה לכל האחרות. ב-Single וב-Complete מספיק לקחת מקסימום או מינימום של שני ערכים ידועים:</p>
+    <div class="formula"><math display="block"><mrow><mi>s</mi><mi>i</mi><mi>m</mi><mo stretchy="false">(</mo><msub><mi>c</mi><mi>i</mi></msub><mo>&#x0222A;</mo><msub><mi>c</mi><mi>j</mi></msub><mo>&#x0002C;</mo><msub><mi>c</mi><mi>k</mi></msub><mo stretchy="false">)</mo><mo>&#x0003D;</mo><mo>max</mo><mo stretchy="false">(</mo><mi>s</mi><mi>i</mi><mi>m</mi><mo stretchy="false">(</mo><msub><mi>c</mi><mi>i</mi></msub><mo>&#x0002C;</mo><msub><mi>c</mi><mi>k</mi></msub><mo stretchy="false">)</mo><mo>&#x0002C;</mo><mi>s</mi><mi>i</mi><mi>m</mi><mo stretchy="false">(</mo><msub><mi>c</mi><mi>j</mi></msub><mo>&#x0002C;</mo><msub><mi>c</mi><mi>k</mi></msub><mo stretchy="false">)</mo><mo stretchy="false">)</mo><mspace width="1em" /><mtext>(Single)</mtext></mrow></math></div>
+    <div class="formula"><math display="block"><mrow><mi>s</mi><mi>i</mi><mi>m</mi><mo stretchy="false">(</mo><msub><mi>c</mi><mi>i</mi></msub><mo>&#x0222A;</mo><msub><mi>c</mi><mi>j</mi></msub><mo>&#x0002C;</mo><msub><mi>c</mi><mi>k</mi></msub><mo stretchy="false">)</mo><mo>&#x0003D;</mo><mo>min</mo><mo stretchy="false">(</mo><mi>s</mi><mi>i</mi><mi>m</mi><mo stretchy="false">(</mo><msub><mi>c</mi><mi>i</mi></msub><mo>&#x0002C;</mo><msub><mi>c</mi><mi>k</mi></msub><mo stretchy="false">)</mo><mo>&#x0002C;</mo><mi>s</mi><mi>i</mi><mi>m</mi><mo stretchy="false">(</mo><msub><mi>c</mi><mi>j</mi></msub><mo>&#x0002C;</mo><msub><mi>c</mi><mi>k</mi></msub><mo stretchy="false">)</mo><mo stretchy="false">)</mo><mspace width="1em" /><mtext>(Complete)</mtext></mrow></math></div>
+    <p>הנוסחאות כתובות ב-Similarity, שבו ערך גבוה הוא קרוב. במרחק, המקסימום והמינימום מתחלפים.</p>
+    <figure class="video" data-video="7xHsRkOdVwo">
+      <button type="button" class="video-play"><span class="tri" aria-hidden="true"></span><span><strong class="ltr">Hierarchical Clustering</strong><span class="by">StatQuest, Josh Starmer</span></span></button>
+      <figcaption>ההיגיון ו-Dendrogram, באנגלית. <a href="https://www.youtube.com/watch?v=7xHsRkOdVwo" target="_blank" rel="noopener">פתיחה ב-YouTube</a></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="sec" id="kmeans">
+  <h2>K-Means: לשייך ולהזיז</h2>
+  <p class="src">מצגת ML5, עמודים 17 עד 23 ו-26</p>
+  <div class="prose">
+    <ol>
+      <li>בוחרים K מרכזים התחלתיים.</li>
+      <li><strong>Assignment:</strong> כל נקודה משויכת למרכז הקרוב אליה.</li>
+      <li><strong>Update:</strong> כל מרכז זז לממוצע הנקודות שלו.</li>
+      <li>חוזרים עד שאין שינוי.</li>
+    </ol>
+    <p>המטרה היא להקטין את סכום ריבועי המרחקים, <strong>SSE</strong>:</p>
+    <div class="formula"><math display="block"><mrow><mi>S</mi><mi>S</mi><mi>E</mi><mo>&#x0003D;</mo><munderover><mo>&#x02211;</mo><mrow><mi>i</mi><mo>&#x0003D;</mo><mn>1</mn></mrow><mrow><mi>K</mi></mrow></munderover><munder><mo>&#x02211;</mo><mrow><mi>x</mi><mo>&#x02208;</mo><msub><mi>C</mi><mi>i</mi></msub></mrow></munder><mo fence="false" stretchy="false">&#x02016;</mo><mi>x</mi><mo>&#x02212;</mo><msub><mi>m</mi><mi>i</mi></msub><msup><mo fence="false" stretchy="false">&#x02016;</mo><mn>2</mn></msup></mrow></math></div>
+    <p>כל אחד משני השלבים מקטין את ה-SSE או משאיר אותו, ולכן האלגוריתם מתכנס. עקבו אחרי הגרף במעבדה. הוא מגיע למינימום <strong>מקומי</strong>. מציאת המינימום הגלובלי היא בעיה NP-hard.</p>
+    <p>הזמן הוא <span class="ltr">O(Iknm)</span>, לינארי בכל אחד מהגורמים. לכן K-Means מתאים למאגרים גדולים יותר מ-HAC.</p>
+    <details class="ask"><summary>למה הממוצע הוא המרכז הטוב ביותר?</summary><p>מבין כל הנקודות האפשריות, הממוצע נותן את סכום ריבועי המרחקים הקטן ביותר. עם מדד אחר, למשל L1, המרכז הטוב ביותר היה שונה.</p></details>
+    <figure class="video" data-video="4b5d3muPQmA">
+      <button type="button" class="video-play"><span class="tri" aria-hidden="true"></span><span><strong class="ltr">K-means Clustering</strong><span class="by">StatQuest, Josh Starmer</span></span></button>
+      <figcaption>האלגוריתם ובחירת K, באנגלית. <a href="https://www.youtube.com/watch?v=4b5d3muPQmA" target="_blank" rel="noopener">פתיחה ב-YouTube</a></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="sec" id="seeds">
+  <h2>המרכזים ההתחלתיים קובעים</h2>
+  <p class="src">מצגת ML5, עמודים 24, 25 ו-27 עד 38</p>
+  <div class="prose">
+    <p>בחרו במעבדה "ארבעה זוגות של קבוצות" ולחצו כמה פעמים על "מרכזים אקראיים". לרוב שני מרכזים מתחילים באותה קבוצה אמיתית, ובמקום אחר מרכז אחד מכסה שתיים. בסוף לוחצים על "הטוב מתוך 50 התחלות" ורואים את ההבדל ב-SSE.</p>
+    <p>אם יש K קבוצות באותו גודל, הסיכוי לבחור מרכז אחד מכל קבוצה הוא:</p>
+    <div class="formula"><math display="block"><mrow><mfrac><mrow><mi>K</mi><mo>&#x00021;</mo></mrow><mrow><msup><mi>K</mi><mi>K</mi></msup></mrow></mfrac><mspace width="2em" /><mi>K</mi><mo>&#x0003D;</mo><mn>10</mn><mi>:</mi><mtext>&#x000A0;</mtext><mfrac><mrow><mn>10</mn><mo>&#x00021;</mo></mrow><mrow><msup><mn>10</mn><mrow><mn>10</mn></mrow></msup></mrow></mfrac><mo>&#x02248;</mo><mn>0.00036</mn></mrow></math></div>
+    <h3>מה עושים</h3>
+    <ul>
+      <li>מריצים כמה פעמים ובוחרים את ה-SSE הנמוך ביותר. זה עוזר, אבל כש-K גדול הסיכויים נגדנו.</li>
+      <li>מריצים HAC על מדגם, ומשתמשים בתוצאה כמרכזים. ב-<strong>Buckshot</strong> המדגם הוא בגודל √n, ולכן הזמן הכולל נשאר <span class="ltr">O(n)</span>.</li>
+      <li>בוחרים יותר מ-K מרכזים, ומשאירים את המרוחקים ביותר זה מזה.</li>
+      <li><strong>Bisecting K-Means</strong>: מפצלים קבוצה לשתיים שוב ושוב.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="sec" id="extra">
+  <h2>שיפורים מעשיים</h2>
+  <p class="src">מצגת ML5, עמודים 19 ו-39 עד 42</p>
+  <div class="prose">
+    <h3>עדכון אחרי כל נקודה</h3>
+    <p>בגרסה הבסיסית המרכזים זזים רק אחרי שכל הנקודות שויכו. אפשר לעדכן אחרי כל שיוך. אז אף קבוצה לא מתרוקנת, אבל החישוב יקר יותר והתוצאה תלויה בסדר הנקודות.</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">לפני</th><th scope="col">אחרי</th></tr></thead>
+      <tbody>
+        <tr><td>Normalization, כדי ש-Feature אחד לא ישתלט</td><td>מחיקת קבוצות קטנות שהן כנראה חריגות</td></tr>
+        <tr><td>הסרת Outliers</td><td>פיצול קבוצות עם SSE גבוה</td></tr>
+        <tr><td></td><td>איחוד קבוצות קרובות עם SSE נמוך</td></tr>
+      </tbody>
+    </table></div>
+    <h3>איזה מרחק</h3>
+    <p>Euclidean הוא הבחירה הרגילה. אפשר גם L1, או 1 פחות Cosine Similarity לטקסט. בחירה אחרת של מרחק משנה את הקבוצות, בדיוק כמו ב-<a href="knn.html#distance">kNN</a>.</p>
+    <p>ל-K-Means יש גם מגבלות שבחירת מרכזים טובה לא פותרת. נסו במעבדה את שני הסהרונים. הפתרון הוא בפרק הבא, <a href="dbscan.html">DBSCAN</a>.</p>
+  </div>
+</section>
+
+<section class="sec" id="practice">
+  <h2>תרגול</h2>
+  <p class="src">השאלות והתרגילים הם תוספת לימודית ולא חלק מהמצגת</p>
+  <div class="prose">
+    <h3>תרגילים לפתרון ביד</h3>
+    <details class="ask"><summary>1. נקודות על ישר: 1, 2, 9, 10. <span class="ltr">K=2</span>, והמרכזים ההתחלתיים 1 ו-2. הריצו K-Means עד התכנסות.</summary><p>שיוך: {1} ו-{2, 9, 10}. מרכזים: 1 ו-7. שיוך: {1, 2} ו-{9, 10}. מרכזים: 1.5 ו-9.5. אין שינוי נוסף. ה-SSE הוא 4 כפול 0.25, כלומר 1.</p></details>
+    <details class="ask"><summary>2. על ישר: <span class="ltr">A=1</span>, <span class="ltr">B=2</span>, <span class="ltr">C=4</span>, <span class="ltr">D=8</span>. באיזה סדר מחבר Single Link, ובאילו מרחקים?</summary><p>A עם B במרחק 1. AB עם C במרחק 2 (בין 2 ל-4). ABC עם D במרחק 4 (בין 4 ל-8).</p></details>
+    <details class="ask"><summary>3. אותן נקודות עם Complete Link. מה המרחק בכל חיבור?</summary><p>A עם B במרחק 1. AB עם C במרחק 3 (בין 1 ל-4). ABC עם D במרחק 7 (בין 1 ל-8). כאן הסדר זהה, והגבהים שונים.</p></details>
+
+    <h3>שאלות</h3>
+    <div id="quiz-list" class="wide"></div>
+    <p class="score" id="quiz-score" aria-live="polite"></p>
+    <button type="button" class="btn ghost" id="quiz-reset">ניקוי התשובות</button>
+
+    <h3>כרטיסיות</h3>
+    <div class="flash">
+      <button type="button" class="card" id="card" aria-live="polite"></button>
+      <div class="row">
+        <button type="button" class="btn" id="card-yes">ידעתי</button>
+        <button type="button" class="btn ghost" id="card-no">לחזור לזה</button>
+        <span class="muted" id="card-left"></span>
+      </div>
+    </div>
+  </div>
+</section>
+<nav class="next" aria-label="מעבר בין פרקים"><a class="btn ghost" href="bayes-nets.html">הקודם: Bayesian Networks</a><a class="btn" href="dbscan.html">הבא: DBSCAN</a></nav>
+</div>
+</div>
+</main>
+
+<footer class="colophon"><div class="wrap">
+  <p>אתר לימוד של סטודנט, לא אתר רשמי של הקורס. הפרק מבוסס על מצגת ML5 של ד"ר מיכל חלמיש, שהותאמה מחומרים של Raymond J. Mooney. ההסברים נוסחו מחדש, בעזרת Claude.</p>
+  <p><a href="../index.html">חזרה למפת הקורס</a></p>
+</div></footer>
+<script src="../assets/js/chapter.js"></script>
+<script src="../assets/js/plane.js"></script>
+<script src="../assets/js/cluster-data.js"></script>
+<script src="../assets/js/kmeans-core.js"></script>
+<script src="../assets/js/kmeans.js"></script>
+<script src="../assets/js/kmeans-practice.js"></script>
+</body>
+</html>

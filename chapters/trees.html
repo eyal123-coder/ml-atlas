@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decision Trees, אטלס למידת מכונה</title>
+<meta name="description" content="פרק אינטראקטיבי על עצי החלטה: Entropy, Information Gain, Gain Ratio, ספים ו-Pruning.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%237cc4f5' d='M0 0h18l-6 32H0z'/%3E%3Cpath fill='%23ffc83d' d='M18 0h14v18l-17-2z'/%3E%3Cpath fill='%237fd8b0' d='M15 16l17 2v14H12z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/core.js"></script>
+</head>
+<body data-chapter="trees">
+<a class="skip" href="#read">דילוג לתוכן הפרק</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="../index.html">אטלס למידת מכונה</a>
+  <span class="spacer"></span>
+  <a class="hide-s" href="#practice">תרגול</a>
+  <button class="plain" type="button" data-theme-toggle>מצב כהה</button>
+</div></header>
+
+<main>
+<div class="ch-hero" style="background:var(--rules)"><div class="wrap">
+  <h1>Decision Trees</h1>
+  <p>בכל צומת שואלים את השאלה שהכי מפרידה בין התשובות. בנו את העץ בעצמכם, והשוו לבחירה של ID3.</p>
+</div></div>
+
+<section class="lab" id="lab" aria-label="מעבדה"><div class="wrap lab-in">
+  <div>
+    <div class="pan-x" tabindex="0" aria-label="העץ, אפשר לגלול לצדדים"><svg id="tree" class="board" viewBox="0 0 900 380" role="group" aria-label="עץ ההחלטה"></svg></div>
+    <p id="tree-say" aria-live="polite" style="margin-top:10px;font-weight:550"></p>
+    <details class="ask" style="margin-top:8px"><summary>טבלת הנתונים</summary><div class="tbl"><table id="tree-data"></table></div></details>
+  </div>
+  <div class="controls">
+    <div aria-live="polite"><p>הצומת שנבחר</p><p class="verdict figure" style="font-size:1.6rem"><span class="ltr" id="node-title"></span></p><p class="note"><span class="ltr" id="node-h"></span></p></div>
+    <div id="node-attrs" class="attrs"></div>
+    <fieldset class="seg"><legend>מדד</legend><div class="opts"><label><input type="radio" name="crit" value="gain" checked><span>Gain</span></label><label><input type="radio" name="crit" value="ratio"><span>Gain Ratio</span></label><label><input type="radio" name="crit" value="gini"><span>Gini</span></label></div></fieldset>
+<div class="row"><label for="tree-set" class="ctl-label" style="margin:0">נתונים</label><select id="tree-set"><option value="tennis">PlayTennis</option><option value="id">PlayTennis עם Day</option><option value="animals">Mammal או Bird</option></select></div>
+
+    <div class="row"><button type="button" class="btn" id="tree-auto">השלמה אוטומטית</button><button type="button" class="btn ghost" id="tree-reset">איפוס</button></div>
+  </div>
+</div></section>
+
+<div class="wrap chapter">
+<nav class="toc" aria-label="חלקי הפרק">
+  <ol>
+    <li><a href="#read">עץ של שאלות</a></li>
+    <li><a href="#entropy">Entropy</a></li>
+    <li><a href="#gain">Information Gain</a></li>
+    <li><a href="#ratio">Gain Ratio ו-Gini</a></li>
+    <li><a href="#numeric">Features מספריים</a></li>
+    <li><a href="#prune">Pruning</a></li>
+    <li><a href="#missing">ערכים חסרים</a></li>
+    <li><a href="#sum">ID3 ו-C4.5</a></li>
+    <li><a href="#practice">תרגול</a></li>
+  </ol>
+  <p class="muted" id="toc-count" style="margin-top:12px"></p>
+</nav>
+
+<div>
+<section class="sec" id="read">
+  <h2>עץ של שאלות</h2>
+  <p class="src">מצגת ML3, עמודים 2 עד 13</p>
+  <div class="prose">
+    <p>כל צומת פנימי שואל שאלה על Feature אחד, כל ענף הוא תשובה, וכל עלה הוא החלטה. כדי לסווג דוגמה יורדים מהשורש עד עלה. כל מסלול הוא כלל AND, והעץ כולו הוא OR של הכללים.</p>
+    <h3>איך בונים</h3>
+    <ol>
+      <li>אם כל הדוגמאות מאותה Class, מחזירים עלה.</li>
+      <li>אם נגמרו ה-Features, מחזירים עלה עם הרוב.</li>
+      <li>אחרת בוחרים Feature, מחלקים לפי הערכים שלו, וחוזרים על התהליך בכל ענף.</li>
+      <li>ענף בלי דוגמאות מקבל את הרוב של ההורה.</li>
+    </ol>
+    <p>רוצים עץ קטן, כי הסבר פשוט נוטה להכליל טוב יותר. מציאת העץ הקטן ביותר היא בעיה NP-hard, ולכן בוחרים בכל צומת את הפיצול הטוב ביותר באותו רגע. זו שיטה <strong>Greedy</strong>, בלי הבטחה לעץ הקטן ביותר.</p>
+    <figure class="video" data-video="mWcTTvK73PU">
+      <button type="button" class="video-play"><span class="tri" aria-hidden="true"></span><span><strong class="ltr">Decision Trees</strong><span class="by">Cornell CS 5787, Volodymyr Kuleshov</span></span></button>
+      <figcaption>מבנה העץ וחיזוי, באנגלית. <a href="https://www.youtube.com/watch?v=mWcTTvK73PU" target="_blank" rel="noopener">פתיחה ב-YouTube</a></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="sec" id="entropy">
+  <h2>Entropy: כמה הצומת מעורבב</h2>
+  <p class="src">מצגת ML3, עמודים 14 עד 16</p>
+  <div class="prose">
+    <div class="formula"><math display="block"><mrow><mi>H</mi><mo stretchy="false">(</mo><mi>S</mi><mo stretchy="false">)</mo><mo>&#x0003D;</mo><mo>&#x02212;</mo><munder><mo>&#x02211;</mo><mi>i</mi></munder><msub><mi>p</mi><mi>i</mi></msub><msub><mi>log</mi><mn>2</mn></msub><msub><mi>p</mi><mi>i</mi></msub></mrow></math></div>
+    <p>p<sub>i</sub> הוא החלק של Class i בצומת. ככל שהצומת טהור יותר, ה-Entropy נמוכה יותר וקל יותר לחזות.</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">ספירות</th><th scope="col">חישוב</th><th scope="col">Entropy</th></tr></thead>
+      <tbody>
+        <tr><td>4, 0</td><td>רק Class אחת</td><td>0</td></tr>
+        <tr><td>3, 1</td><td><span class="ltr">−¾·log₂¾ − ¼·log₂¼</span></td><td>0.811</td></tr>
+        <tr><td>2, 2</td><td><span class="ltr">−½·log₂½ − ½·log₂½</span></td><td>1</td></tr>
+      </tbody>
+    </table></div>
+    <p>משתמשים במוסכמה ש-0 כפול log 0 שווה 0.</p>
+    <figure class="video" data-video="YtebGVx-Fxw">
+      <button type="button" class="video-play"><span class="tri" aria-hidden="true"></span><span><strong class="ltr">Entropy, Clearly Explained</strong><span class="by">StatQuest, Josh Starmer</span></span></button>
+      <figcaption>הסבר חזותי באנגלית. <a href="https://www.youtube.com/watch?v=YtebGVx-Fxw" target="_blank" rel="noopener">פתיחה ב-YouTube</a></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="sec" id="gain">
+  <h2>Information Gain</h2>
+  <p class="src">מצגת ML3, עמודים 17 עד 25</p>
+  <div class="prose">
+    <div class="formula"><math display="block"><mrow><mi>G</mi><mi>a</mi><mi>i</mi><mi>n</mi><mo stretchy="false">(</mo><mi>S</mi><mo>&#x0002C;</mo><mi>A</mi><mo stretchy="false">)</mo><mo>&#x0003D;</mo><mi>H</mi><mo stretchy="false">(</mo><mi>S</mi><mo stretchy="false">)</mo><mo>&#x02212;</mo><munder><mo>&#x02211;</mo><mrow><mi>v</mi></mrow></munder><mfrac><mrow><mo stretchy="false">&#x0007C;</mo><msub><mi>S</mi><mi>v</mi></msub><mo stretchy="false">&#x0007C;</mo></mrow><mrow><mo stretchy="false">&#x0007C;</mo><mi>S</mi><mo stretchy="false">&#x0007C;</mo></mrow></mfrac><mi>H</mi><mo stretchy="false">(</mo><msub><mi>S</mi><mi>v</mi></msub><mo stretchy="false">)</mo></mrow></math></div>
+    <p>ה-Entropy של ההורה, פחות הממוצע המשוקלל של הילדים. המשקל הוא גודל הילד. דוגמת המצגת: שלושה Mammals וארבע Birds.</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">קבוצה</th><th scope="col">Mammal, Bird</th><th scope="col">Entropy</th><th scope="col">משקל</th></tr></thead>
+      <tbody>
+        <tr><td>הורה</td><td>3, 4</td><td>0.985</td><td></td></tr>
+        <tr><td><span class="ltr">Color=Brown</span></td><td>1, 2</td><td>0.918</td><td><span class="ltr">3/7</span></td></tr>
+        <tr><td><span class="ltr">Color=White</span></td><td>2, 2</td><td>1</td><td><span class="ltr">4/7</span></td></tr>
+        <tr><td><span class="ltr">Fly=Yes</span></td><td>0, 3</td><td>0</td><td><span class="ltr">3/7</span></td></tr>
+        <tr><td><span class="ltr">Fly=No</span></td><td>3, 1</td><td>0.811</td><td><span class="ltr">4/7</span></td></tr>
+      </tbody>
+    </table></div>
+    <div class="formula"><math display="block"><mrow><mi>G</mi><mi>a</mi><mi>i</mi><mi>n</mi><mo stretchy="false">(</mo><mi>C</mi><mi>o</mi><mi>l</mi><mi>o</mi><mi>r</mi><mo stretchy="false">)</mo><mo>&#x0003D;</mo><mn>0.985</mn><mo>&#x02212;</mo><mfrac><mrow><mn>3</mn></mrow><mrow><mn>7</mn></mrow></mfrac><mo>&#x000B7;</mo><mn>0.918</mn><mo>&#x02212;</mo><mfrac><mrow><mn>4</mn></mrow><mrow><mn>7</mn></mrow></mfrac><mo>&#x000B7;</mo><mn>1</mn><mo>&#x02248;</mo><mn>0.020</mn></mrow></math></div>
+    <div class="formula"><math display="block"><mrow><mi>G</mi><mi>a</mi><mi>i</mi><mi>n</mi><mo stretchy="false">(</mo><mi>F</mi><mi>l</mi><mi>y</mi><mo stretchy="false">)</mo><mo>&#x0003D;</mo><mn>0.985</mn><mo>&#x02212;</mo><mfrac><mrow><mn>3</mn></mrow><mrow><mn>7</mn></mrow></mfrac><mo>&#x000B7;</mo><mn>0</mn><mo>&#x02212;</mo><mfrac><mrow><mn>4</mn></mrow><mrow><mn>7</mn></mrow></mfrac><mo>&#x000B7;</mo><mn>0.811</mn><mo>&#x02248;</mo><mn>0.521</mn></mrow></math></div>
+    <p>בוחרים Fly. ענף Yes כבר טהור, ובענף No ממשיכים עם ארבע הדוגמאות שנשארו בלבד. אפשר לבנות את העץ הזה במעבדה, עם הנתונים "Mammal או Bird".</p>
+    <details class="ask"><summary>למה עץ PlayTennis לא מפצל את Overcast?</summary><p>כל ארבעת הימים של Overcast הם Yes. ה-Entropy היא 0, ואין מה לשפר.</p></details>
+    <p>הבהרה: הפסאודו-קוד של ID3 במצגת עוצר כש-Gain שווה 0. זה כלל מעשי, אבל הוא יכול לעצור מוקדם מדי. ב-XOR כל Feature לבדו נותן Gain 0, ורק שניהם יחד מסווגים נכון.</p>
+    <figure class="video" data-video="0mlxJAv_QqI">
+      <button type="button" class="video-play"><span class="tri" aria-hidden="true"></span><span><strong class="ltr">Learning Decision Trees</strong><span class="by">Cornell CS 5787, Volodymyr Kuleshov</span></span></button>
+      <figcaption>בחירת פיצולים, באנגלית ועם דוגמאות אחרות. <a href="https://www.youtube.com/watch?v=0mlxJAv_QqI" target="_blank" rel="noopener">פתיחה ב-YouTube</a></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="sec" id="ratio">
+  <h2>Gain Ratio ו-Gini</h2>
+  <p class="src">מצגת ML3, עמודים 26 עד 34</p>
+  <div class="prose">
+    <p>בחרו במעבדה את הנתונים "PlayTennis עם Day". Day מקבל את ה-Gain הגבוה ביותר, כי כל יום הוא ענף עם דוגמה אחת. העץ מושלם על האימון וחסר ערך ליום חדש. <strong>Gain Ratio</strong> מחלק את ה-Gain במידע שנחוץ כדי לתאר את החלוקה עצמה:</p>
+    <div class="formula"><math display="block"><mrow><mi>G</mi><mi>a</mi><mi>i</mi><mi>n</mi><mi>R</mi><mi>a</mi><mi>t</mi><mi>i</mi><mi>o</mi><mo stretchy="false">(</mo><mi>S</mi><mo>&#x0002C;</mo><mi>A</mi><mo stretchy="false">)</mo><mo>&#x0003D;</mo><mfrac><mrow><mi>G</mi><mi>a</mi><mi>i</mi><mi>n</mi><mo stretchy="false">(</mo><mi>S</mi><mo>&#x0002C;</mo><mi>A</mi><mo stretchy="false">)</mo></mrow><mrow><mi>S</mi><mi>p</mi><mi>l</mi><mi>i</mi><mi>t</mi><mi>I</mi><mi>n</mi><mi>f</mi><mi>o</mi><mo stretchy="false">(</mo><mi>S</mi><mo>&#x0002C;</mo><mi>A</mi><mo stretchy="false">)</mo></mrow></mfrac></mrow></math></div>
+    <div class="formula"><math display="block"><mrow><mi>S</mi><mi>p</mi><mi>l</mi><mi>i</mi><mi>t</mi><mi>I</mi><mi>n</mi><mi>f</mi><mi>o</mi><mo stretchy="false">(</mo><mi>S</mi><mo>&#x0002C;</mo><mi>A</mi><mo stretchy="false">)</mo><mo>&#x0003D;</mo><mo>&#x02212;</mo><munder><mo>&#x02211;</mo><mi>v</mi></munder><mfrac><mrow><mo stretchy="false">&#x0007C;</mo><msub><mi>S</mi><mi>v</mi></msub><mo stretchy="false">&#x0007C;</mo></mrow><mrow><mo stretchy="false">&#x0007C;</mo><mi>S</mi><mo stretchy="false">&#x0007C;</mo></mrow></mfrac><msub><mi>log</mi><mn>2</mn></msub><mfrac><mrow><mo stretchy="false">&#x0007C;</mo><msub><mi>S</mi><mi>v</mi></msub><mo stretchy="false">&#x0007C;</mo></mrow><mrow><mo stretchy="false">&#x0007C;</mo><mi>S</mi><mo stretchy="false">&#x0007C;</mo></mrow></mfrac></mrow></math></div>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">Feature</th><th scope="col">Gain</th><th scope="col">Split Info</th><th scope="col">Gain Ratio</th></tr></thead>
+      <tbody>
+        <tr><td>Outlook</td><td>0.247</td><td>1.577</td><td>0.156</td></tr>
+        <tr><td>Humidity</td><td>0.152</td><td>1.000</td><td>0.152</td></tr>
+        <tr><td>Wind</td><td>0.048</td><td>0.985</td><td>0.049</td></tr>
+        <tr><td>Temperature</td><td>0.029</td><td>1.557</td><td>0.019</td></tr>
+        <tr><td>Day</td><td>0.940</td><td>3.807</td><td>0.247</td></tr>
+      </tbody>
+    </table></div>
+    <p>גם אחרי התיקון Day מוביל, ולכן פשוט לא נותנים לאלגוריתם עמודת מזהה. בעיה הפוכה: Split Info קטן מאוד מנפח את היחס. הפתרון במצגת הוא להשוות Gain Ratio רק בין Features עם Gain מעל הממוצע.</p>
+    <details class="ask"><summary>הערה על עמוד 30 במצגת</summary><p>ל-Temperature מופיע שם Split Info של 1.362 ויחס של 0.021. עבור ענפים בגודל 4, 6 ו-4 החישוב נותן 1.557, והיחס הוא 0.019. זה לא משנה את הבחירה ב-Outlook.</p></details>
+    <h3>Gini Impurity</h3>
+    <div class="formula"><math display="block"><mrow><mi>G</mi><mi>i</mi><mi>n</mi><mi>i</mi><mo stretchy="false">(</mo><mi>S</mi><mo stretchy="false">)</mo><mo>&#x0003D;</mo><mn>1</mn><mo>&#x02212;</mo><munder><mo>&#x02211;</mo><mi>i</mi></munder><msubsup><mi>p</mi><mi>i</mi><mn>2</mn></msubsup></mrow></math></div>
+    <p>הסיכוי לטעות אם מתייגים דוגמה אקראית לפי ההתפלגות בצומת. בדוגמת החיות: ההורה 0.490, הירידה ב-Color היא 0.014 וב-Fly היא 0.276. שוב בוחרים Fly. לפי מחקר שמוזכר במצגת, Gini ו-Entropy חלוקים רק בערך ב-2% מהמקרים. Gini מהיר יותר לחישוב, כי אין בו log. אל תשוו מספר של Gini למספר של Entropy, הסולמות שונים.</p>
+  </div>
+</section>
+
+<section class="sec" id="numeric">
+  <h2>Features מספריים</h2>
+  <p class="src">מצגת ML3, עמודים 49 עד 57</p>
+  <div class="prose">
+    <p>ענף לכל ערך מספרי יגרום לאותה בעיה כמו Day. במקום זה ממיינים את הערכים, ובודקים סף באמצע בין כל שני ערכים סמוכים.</p>
+    <div class="inset wide">
+      <h3 class="lab-title">למצוא את הסף הטוב ביותר</h3>
+      <p class="note">נתוני Humidity מעמוד 56. עיגול כחול הוא Yes, ריבוע כתום הוא No. הזיזו את הסף.</p>
+      <div class="lab-in">
+        <div>
+          <svg id="thr" class="board" viewBox="0 0 1000 190" role="img" aria-label="ערכי Humidity והסף שנבחר"></svg>
+          <svg id="thr-chart" class="chart" style="margin-top:16px" role="img" aria-label="Gain לכל סף"></svg>
+        </div>
+        <div class="controls">
+          <div class="range"><label for="thr-i">הסף</label><input type="range" id="thr-i" min="0" max="12" step="1" value="6"><output id="thr-i-out" for="thr-i"></output></div>
+
+          <p>עד הסף: <span class="ltr" id="thr-lo"></span></p><p>מעל הסף: <span class="ltr" id="thr-hi"></span></p>
+          <div class="tally"><div><b id="thr-gain"></b>Information Gain</div></div>
+        </div>
+      </div>
+    </div>
+    <p>הסף הטוב ביותר הוא 83.5, עם Gain של 0.152. אפשר להשתמש באותו Feature שוב בהמשך המסלול, עם סף אחר.</p>
+  </div>
+</section>
+
+<section class="sec" id="prune">
+  <h2>Overfitting ו-Pruning</h2>
+  <p class="src">מצגת ML3, עמודים 35 עד 48</p>
+  <div class="prose">
+    <p>עץ שגדל בלי הגבלה לומד גם רעש. בעומק נשארות מעט דוגמאות בכל צומת, וההחלטות כבר לא אמינות.</p>
+    <div class="inset wide">
+      <h3 class="lab-title">עד כמה להעמיק?</h3>
+      <p class="note">120 דוגמאות Training ו-200 Validation, שנוצרו באקראי. העץ נבנה כאן בדפדפן לפי Gini.</p>
+      <div class="lab-in">
+        <div id="dep-plane"></div>
+        <div class="controls">
+          <div class="range"><label for="dep-d">עומק מרבי</label><input type="range" id="dep-d" min="0" max="12" step="1" value="3"><output id="dep-d-out" for="dep-d"></output></div>
+
+          <svg class="chart" id="dep-chart" role="img" aria-label="שגיאות לפי עומק"></svg>
+          <p><span class="key a">Training:</span> <span id="dep-train"></span> &emsp; <span class="key c">Validation:</span> <span id="dep-val"></span> &emsp; עלים: <span id="dep-leaves"></span></p>
+          <p id="dep-best"></p><button type="button" class="btn ghost" id="dep-new">נתונים חדשים</button>
+        </div>
+      </div>
+    </div>
+    <p>הגבולות תמיד מקבילים לצירים, כי כל שאלה בודקת Feature אחד. ככל שמעמיקים מופיעים מלבנים קטנים סביב נקודות בודדות.</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col"></th><th scope="col">Pre-pruning</th><th scope="col">Post-pruning</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">מתי</th><td>עוצרים תוך כדי הבנייה</td><td>בונים עץ מלא וגוזמים</td></tr>
+        <tr><th scope="row">לפי מה</th><td>עומק, מספר דוגמאות, Gain או Entropy</td><td>שגיאת Validation</td></tr>
+        <tr><th scope="row">חיסרון</th><td>יכול לעצור לפני פיצול מועיל</td><td>דורש נתוני Validation</td></tr>
+      </tbody>
+    </table></div>
+    <h3>Reduced Error Pruning</h3>
+    <ol>
+      <li>מחלקים את הנתונים ל-Grow ול-Validation, ובונים עץ מלא מ-Grow.</li>
+      <li>לכל צומת פנימי בודקים: מה הדיוק על Validation אם מחליפים אותו בעלה של הרוב?</li>
+      <li>גוזמים את הצומת שהכי משפר, וחוזרים, עד שהדיוק מתחיל לרדת.</li>
+    </ol>
+    <p>החיסרון הוא שפחות נתונים נשארים לבניית העץ. אפשר להשתמש בשיטה רק כדי לגלות את הגודל המתאים, ואז לבנות עץ בגודל הזה מכל הנתונים.</p>
+    <figure class="video" data-video="D0efHEJsfHo">
+      <button type="button" class="video-play"><span class="tri" aria-hidden="true"></span><span><strong class="ltr">How to Prune Trees</strong><span class="by">StatQuest, Josh Starmer</span></span></button>
+      <figcaption>מציג Cost Complexity Pruning, שיטה אחרת מזו שבמצגת. <a href="https://www.youtube.com/watch?v=D0efHEJsfHo" target="_blank" rel="noopener">פתיחה ב-YouTube</a></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="sec" id="missing">
+  <h2>ערכים חסרים</h2>
+  <p class="src">מצגת ML3, עמודים 58 עד 65</p>
+  <div class="prose">
+    <p>מחיקת כל שורה עם ערך חסר מבזבזת מידע. האפשרויות באימון:</p>
+    <ul>
+      <li>הערך הנפוץ ביותר.</li>
+      <li>הערך הסביר ביותר לפי ה-Label. למשל, 2 מתוך 3 Birds שידוע עליהן עפות, ולכן משלימים Yes.</li>
+      <li>דוגמה נוספת לכל ערך אפשרי.</li>
+      <li>להתעלם מהדוגמה רק בחישוב ה-Gain של אותו Feature, ואם הוא נבחר, לשלוח אותה לכל הילדים.</li>
+      <li>לבנות עץ עזר שחוזה את הערך החסר.</li>
+    </ul>
+    <p>בזמן חיזוי ה-Label לא ידוע, ולכן אי אפשר להשלים לפיו. עוברים בכל הענפים האפשריים ומצביעים בין העלים. בדוגמת ההלוואה במצגת ההכנסה חסרה, אבל שני הענפים מגיעים ל-Yes.</p>
+    <figure class="video" data-video="wpNl-JwwplA">
+      <button type="button" class="video-play"><span class="tri" aria-hidden="true"></span><span><strong class="ltr">Feature Selection and Missing Data</strong><span class="by">StatQuest, Josh Starmer</span></span></button>
+      <figcaption>השלמה קצרה על נתונים חסרים בעצים. <a href="https://www.youtube.com/watch?v=wpNl-JwwplA" target="_blank" rel="noopener">פתיחה ב-YouTube</a></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="sec" id="sum">
+  <h2>ID3, C4.5 ומה שביניהם</h2>
+  <p class="src">מצגת ML3, עמודים 66 עד 76</p>
+  <div class="prose">
+    <div class="tbl"><table>
+      <thead><tr><th scope="col"></th><th scope="col">ID3</th><th scope="col">C4.5</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Features מספריים</th><td>לא</td><td>כן, עם סף</td></tr>
+        <tr><th scope="row">ערכים חסרים</th><td>לא</td><td>כן</td></tr>
+        <tr><th scope="row">Pruning</th><td>לא</td><td>Post-pruning</td></tr>
+      </tbody>
+    </table></div>
+    <p>C4.5 הוא ההרחבה של Quinlan ל-ID3 שלו. CART, שפותח במקביל, בונה גם עצי Regression. ב-Weka הגרסה של C4.5 נקראת J48.</p>
+    <h3>מה ה-Bias של עצים</h3>
+    <p>עץ יכול לייצג כל פונקציה על Features בדידים, ולכן אין כאן הגבלה על השפה. ה-Bias הוא בחיפוש: העדפה של עצים קצרים. בשונה מ-<a href="version-space.html">Version Space</a>, מחזיקים היפותזה אחת ולא חוזרים אחורה.</p>
+    <p>במקרה הגרוע הבנייה היא <span class="ltr">O(nm²)</span> עבור n דוגמאות ו-m Features. בפועל היא קרובה ללינארית.</p>
+  </div>
+</section>
+
+<section class="sec" id="practice">
+  <h2>תרגול</h2>
+  <p class="src">השאלות והתרגילים הם תוספת לימודית ולא חלק מהמצגת</p>
+  <div class="prose">
+    <h3>תרגילים לפתרון ביד</h3>
+    <details class="ask"><summary>1. בצומת יש 6 Yes ו-2 No. פיצול נותן ענפים (4,0) ו-(2,2). מה ה-Gain?</summary><p>Entropy של ההורה: 0.811. אחרי הפיצול: <span class="ltr">4/8</span> כפול 0, ועוד <span class="ltr">4/8</span> כפול 1, כלומר 0.5. ה-Gain הוא 0.311.</p></details>
+    <details class="ask"><summary>2. חשבו Gini לצומת עם 6 Yes ו-2 No.</summary><p>1 פחות 0.75 בריבוע פחות 0.25 בריבוע: <span class="ltr">1 − 0.5625 − 0.0625 = 0.375</span>.</p></details>
+    <details class="ask"><summary>3. בענף <span class="ltr">Outlook=Sunny</span> של PlayTennis יש 2 Yes ו-3 No. איזה Feature לבחור?</summary><p>ה-Gain של Humidity הוא 0.971, כי High נותן רק No ו-Normal רק Yes. Temperature נותן 0.571 ו-Wind נותן 0.020. בוחרים Humidity.</p></details>
+
+    <h3>שאלות</h3>
+    <div id="quiz-list" class="wide"></div>
+    <p class="score" id="quiz-score" aria-live="polite"></p>
+    <button type="button" class="btn ghost" id="quiz-reset">ניקוי התשובות</button>
+
+    <h3>כרטיסיות</h3>
+    <div class="flash">
+      <button type="button" class="card" id="card" aria-live="polite"></button>
+      <div class="row">
+        <button type="button" class="btn" id="card-yes">ידעתי</button>
+        <button type="button" class="btn ghost" id="card-no">לחזור לזה</button>
+        <span class="muted" id="card-left"></span>
+      </div>
+    </div>
+  </div>
+</section>
+<nav class="next" aria-label="מעבר בין פרקים"><a class="btn ghost" href="version-space.html">הקודם: Version Space</a><a class="btn" href="naive-bayes.html">הבא: Naive Bayes</a></nav>
+</div>
+</div>
+</main>
+
+<footer class="colophon"><div class="wrap">
+  <p>אתר לימוד של סטודנט, לא אתר רשמי של הקורס. הפרק מבוסס על מצגת ML3 של ד"ר מיכל חלמיש, שהותאמה מחומרים של Raymond J. Mooney, Qiang Yang ו-Radu Ionescu. ההסברים נוסחו מחדש, בעזרת Claude.</p>
+  <p><a href="../index.html">חזרה למפת הקורס</a></p>
+</div></footer>
+<script src="../assets/js/chapter.js"></script>
+<script src="../assets/js/plane.js"></script>
+<script src="../assets/js/tennis.js"></script>
+<script src="../assets/js/trees.js"></script>
+<script src="../assets/js/trees-practice.js"></script>
+</body>
+</html>

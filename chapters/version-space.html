@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Version Space, אטלס למידת מכונה</title>
+<meta name="description" content="פרק אינטראקטיבי על Concept Learning: סריג היפותזות, Find-S ו-Candidate Elimination.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%237cc4f5' d='M0 0h18l-6 32H0z'/%3E%3Cpath fill='%23ffc83d' d='M18 0h14v18l-17-2z'/%3E%3Cpath fill='%237fd8b0' d='M15 16l17 2v14H12z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/core.js"></script>
+</head>
+<body data-chapter="version-space">
+<a class="skip" href="#concept">דילוג לתוכן הפרק</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="../index.html">אטלס למידת מכונה</a>
+  <span class="spacer"></span>
+  <a class="hide-s" href="#practice">תרגול</a>
+  <button class="plain" type="button" data-theme-toggle>מצב כהה</button>
+</div></header>
+
+<main>
+<div class="ch-hero" style="background:var(--rules)"><div class="wrap">
+  <h1>Version Space</h1>
+  <p>ארבע דוגמאות יכולות להתאים להרבה כללים. סמנו דוגמאות כחיוביות או שליליות, ובדקו אילו כללים עדיין אפשריים.</p>
+</div></div>
+
+<section class="lab" id="lab" aria-label="מעבדה"><div class="wrap lab-in">
+  <div>
+    <div class="pan" tabindex="0" aria-label="סריג, אפשר לגלול לצדדים"><svg id="lattice" class="board" viewBox="0 0 1000 682" role="img" aria-label="סריג ההיפותזות, מהכללית למעלה ועד הריקה למטה"></svg></div>
+    <ul class="legend" style="margin-top:12px"><li><i class="lg g"></i>G, הכלליות ביותר</li><li><i class="lg s"></i>S, הספציפיות ביותר</li><li><i class="lg mid"></i>ביניהן</li><li><i class="lg dead"></i>נפסלו</li></ul>
+  </div>
+  <div class="controls">
+    <div class="tally"><div><b id="vs-count"></b>היפותזות שנשארו מתוך 28</div></div>
+    <p id="vs-say" class="say-2" aria-live="polite"></p>
+    <div><p class="ctl-label">מה ה-Label של כל דוגמה?</p><div id="vs-things" class="things"></div></div>
+    <p class="note">המסגרת המודגשת מסמנת את הדוגמה שכדאי לשאול עליה עכשיו, כי היא מחלקת את ההיפותזות הכי קרוב לחצי.</p>
+    <div class="row"><button type="button" class="btn ghost" id="vs-slide">הדוגמה מהמצגת</button><button type="button" class="btn ghost" id="vs-reset">איפוס</button></div>
+  </div>
+</div></section>
+
+<div class="wrap chapter">
+<nav class="toc" aria-label="חלקי הפרק">
+  <ol>
+    <li><a href="#concept">ללמוד מושג</a></li>
+    <li><a href="#conj">כללי AND</a></li>
+    <li><a href="#order">סדר של כלליות</a></li>
+    <li><a href="#finds">Find-S</a></li>
+    <li><a href="#ce">Candidate Elimination</a></li>
+    <li><a href="#use">שימוש וסיווג</a></li>
+    <li><a href="#bias">Inductive Bias</a></li>
+    <li><a href="#practice">תרגול</a></li>
+  </ol>
+  <p class="muted" id="toc-count" style="margin-top:12px"></p>
+</nav>
+
+<div>
+<section class="sec" id="concept">
+  <h2>ללמוד מושג מדוגמאות</h2>
+  <p class="src">מצגת ML2, עמודים 2 עד 6 ו-9</p>
+  <div class="prose">
+    <p>ב-Classification מקבלים תיאור של דוגמה ובוחרים לה קטגוריה מתוך רשימה סגורה. כשיש רק שתי קטגוריות, חיובי ושלילי, קוראים לזה <strong>Concept Learning</strong>. זו הדוגמה שמלווה את המצגת:</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">#</th><th scope="col">Size</th><th scope="col">Color</th><th scope="col">Shape</th><th scope="col">Category</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>small</td><td>red</td><td>circle</td><td>positive</td></tr>
+        <tr><td>2</td><td>large</td><td>red</td><td>circle</td><td>positive</td></tr>
+        <tr><td>3</td><td>small</td><td>red</td><td>triangle</td><td>negative</td></tr>
+        <tr><td>4</td><td>large</td><td>blue</td><td>circle</td><td>negative</td></tr>
+      </tbody>
+    </table></div>
+    <p>הכלל <strong>אדום וגם עיגול</strong> מתאים לכל ארבע הדוגמאות. אבל גם <strong>(קטן ועיגול) או (גדול ואדום)</strong> מתאים. הנתונים לבדם לא מכריעים ביניהם. כל שיקול אחר שמשמש לבחירה נקרא <strong>Bias</strong>.</p>
+    <p>אפשר גם פשוט לזכור את ארבע הדוגמאות. זה מתאים לנתונים, אבל לא עוזר לסווג דוגמה חדשה.</p>
+    <h3>איך מעריכים מסווג</h3>
+    <ul>
+      <li>Accuracy על נתוני Test נפרדים.</li>
+      <li>זמן האימון.</li>
+      <li>זמן הסיווג של דוגמה חדשה.</li>
+    </ul>
+    <figure class="video" data-video="1erZ-FtB0J4">
+      <button type="button" class="video-play"><span class="tri" aria-hidden="true"></span><span><strong class="ltr">Classification</strong><span class="by">Cornell CS 5787, Volodymyr Kuleshov</span></span></button>
+      <figcaption>מבוא ל-Classification באנגלית. <a href="https://www.youtube.com/watch?v=1erZ-FtB0J4" target="_blank" rel="noopener">פתיחה ב-YouTube</a></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="sec" id="conj">
+  <h2>כללי AND</h2>
+  <p class="src">מצגת ML2, עמודים 7 ו-10 עד 15</p>
+  <div class="prose">
+    <p>מגבילים את החיפוש להיפותזות שהן רשימת תנאים, אחד לכל Feature. בכל מקום יכול להופיע ערך מסוים, <strong>?</strong> כשכל ערך מתאים, או <strong>Ø</strong> כשאף ערך לא מתאים.</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">היפותזה</th><th scope="col">משמעות</th></tr></thead>
+      <tbody>
+        <tr><td><span class="ltr">&lt;big, red, ?&gt;</span></td><td>גדול וגם אדום</td></tr>
+        <tr><td><span class="ltr">&lt;?, ?, ?&gt;</span></td><td>הכול חיובי. הכללית ביותר</td></tr>
+        <tr><td><span class="ltr">&lt;Ø, Ø, Ø&gt;</span></td><td>שום דבר לא חיובי. הספציפית ביותר</td></tr>
+      </tbody>
+    </table></div>
+    <h3>כמה היפותזות יש</h3>
+    <p>עם n Features בינאריים יש 3 אפשרויות לכל אחד: אמת, שקר או ?. כל היפותזה עם Ø אחד לפחות שקולה להיפותזה הריקה, ולכן יש בסך הכול:</p>
+    <div class="formula"><math display="block"><mrow><msup><mn>3</mn><mi>n</mi></msup><mo>&#x0002B;</mo><mn>1</mn></mrow></math></div>
+    <p>במעבדה למעלה <span class="ltr">n=3</span>, ולכן 28 היפותזות. זה חלק קטן מכל הפונקציות האפשריות: כבר עם 10 Features יש 59,049 כללי AND (בלי הריק) מול בערך 3.4 כפול 10 בחזקת 38 פונקציות.</p>
+    <h3>מה אי אפשר לבטא</h3>
+    <p>נוסיף לטבלה דוגמה חמישית: medium, red, circle, שלילית. הכלל המשותף לחיוביות עדיין אדום וגם עיגול, והוא מתאים גם לדוגמה השלילית. אין כלל AND שמתאים. צריך OR, למשל: קטן ועיגול, או גדול ואדום.</p>
+  </div>
+</section>
+
+<section class="sec" id="order">
+  <h2>סדר של כלליות</h2>
+  <p class="src">מצגת ML2, עמודים 16 עד 18</p>
+  <div class="prose">
+    <p>h1 כללית יותר מ-h2 או שווה לה, אם כל דוגמה שמתאימה ל-h2 מתאימה גם ל-h1. לפעמים אי אפשר להשוות:</p>
+    <ul>
+      <li><span class="ltr">&lt;?, red, ?&gt;</span> כללית יותר מ-<span class="ltr">&lt;?, red, circle&gt;</span>.</li>
+      <li><span class="ltr">&lt;?, red, ?&gt;</span> ו-<span class="ltr">&lt;?, ?, circle&gt;</span> לא ניתנות להשוואה. כל אחת מקבלת דוגמה שהשנייה דוחה.</li>
+    </ul>
+    <p>לכן מתקבל סריג ולא רשימה. במעבדה, קו מחבר היפותזה להיפותזה ספציפית יותר שנמצאת שורה אחת מתחתיה. הסדר הזה מאפשר לחפש בלי לעבור על כל ההיפותזות.</p>
+  </div>
+</section>
+
+<section class="sec" id="finds">
+  <h2>Find-S: להכליל רק כשחייבים</h2>
+  <p class="src">מצגת ML2, עמודים 19 עד 24</p>
+  <div class="prose">
+    <ol>
+      <li>מתחילים מההיפותזה הריקה.</li>
+      <li>בדוגמה חיובית, מחליפים כל תנאי שלא מתקיים: Ø הופך לערך של הדוגמה, וערך שונה הופך ל-?.</li>
+      <li>בדוגמה שלילית לא משנים כלום.</li>
+      <li>בסוף בודקים שהתוצאה דוחה את כל הדוגמאות השליליות.</li>
+    </ol>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">דוגמה</th><th scope="col">h אחרי הדוגמה</th></tr></thead>
+      <tbody>
+        <tr><td>התחלה</td><td><span class="ltr">&lt;Ø, Ø, Ø&gt;</span></td></tr>
+        <tr><td>small red circle, חיובי</td><td><span class="ltr">&lt;small, red, circle&gt;</span></td></tr>
+        <tr><td>large red circle, חיובי</td><td><span class="ltr">&lt;?, red, circle&gt;</span></td></tr>
+        <tr><td>small red triangle, שלילי</td><td>אין שינוי</td></tr>
+        <tr><td>large blue circle, שלילי</td><td>אין שינוי</td></tr>
+      </tbody>
+    </table></div>
+    <p>זמן הריצה הוא <span class="ltr">O(|D|·n)</span>. בכללי AND התוצאה יחידה, ואם היא מתאימה לדוגמה שלילית, אין אף כלל AND שמתאים לנתונים.</p>
+    <h3>החולשות</h3>
+    <ul>
+      <li>לא יודעים אם כבר הגענו לכלל הנכון, או שיש עוד אפשרויות.</li>
+      <li>אין סיבה להעדיף דווקא את ההיפותזה הספציפית ביותר.</li>
+      <li>בשפות עשירות יותר יכולות להיות הרבה הכללות מינימליות.</li>
+      <li>Label שגוי אחד יכול לפסול כלל נכון.</li>
+    </ul>
+    <details class="ask"><summary>למה אפשר להתעלם מדוגמאות שליליות בזמן הריצה?</summary><p>h היא תמיד הכלל הספציפי ביותר שמכסה את החיוביות. אם אפילו הוא מקבל דוגמה שלילית, כל כלל כללי יותר יקבל אותה גם. לכן מספיק לבדוק בסוף.</p></details>
+    <figure class="video" data-video="FgqtsPkeklg">
+      <button type="button" class="video-play"><span class="tri" aria-hidden="true"></span><span><strong class="ltr">Find-S Algorithm</strong><span class="by">Code Wrestling</span></span></button>
+      <figcaption>הסבר קצר על Find-S. <a href="https://www.youtube.com/watch?v=FgqtsPkeklg" target="_blank" rel="noopener">פתיחה ב-YouTube</a></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="sec" id="ce">
+  <h2>Candidate Elimination</h2>
+  <p class="src">מצגת ML2, עמודים 25 עד 37</p>
+  <div class="prose">
+    <p><strong>Version Space</strong> הוא כל ההיפותזות שמתאימות לדוגמאות. במקום לשמור את כולן, שומרים רק את הגבולות: <strong>S</strong>, הספציפיות ביותר, ו-<strong>G</strong>, הכלליות ביותר. כל מה שביניהן מתאים גם הוא.</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col"></th><th scope="col">דוגמה חיובית</th><th scope="col">דוגמה שלילית</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">S</th><td>מכלילים במינימום כדי לקבל אותה</td><td>מוחקים היפותזות שמקבלות אותה</td></tr>
+        <tr><th scope="row">G</th><td>מוחקים היפותזות שדוחות אותה</td><td>מצמצמים במינימום כדי לדחות אותה</td></tr>
+      </tbody>
+    </table></div>
+    <p>בכל שלב משאירים ב-S רק היפותזות שיש מעליהן משהו ב-G, וב-G רק היפותזות שיש מתחתיהן משהו ב-S.</p>
+    <div class="inset wide">
+      <h3 class="lab-title">S ו-G אחרי כל דוגמה</h3>
+      <p class="note">הדוגמה הראשית מעמודים 31 ו-32, ושלוש ריצות של Weka מעמודים 35 עד 37. לכל Feature יש שלושה ערכים.</p>
+      <div class="lab-in">
+        <div>
+          <div class="sg"><div><h4>G</h4><ul id="ce-g"></ul></div><div><h4>S</h4><ul id="ce-s"></ul></div></div>
+          <p id="ce-say" aria-live="polite" class="say-2" style="margin-top:16px"></p>
+          <div class="row" style="margin-top:12px"><button type="button" class="btn" id="ce-next">הדוגמה הבאה</button><button type="button" class="btn ghost" id="ce-prev">הקודמת</button></div>
+        </div>
+        <div class="controls">
+          <div class="row"><label for="ce-set" class="ctl-label" style="margin:0">ריצה</label><select id="ce-set"><option value="slides">מתכנסת</option><option value="open">לא מתכנסת</option><option value="fail">אין כלל מתאים</option><option value="negfirst">מתחילה בשליליות</option></select></div>
+
+          <ol class="ce-list" id="ce-list"></ol>
+          <div class="tally"><div><b id="ce-n"></b>היפותזות ב-Version Space</div></div>
+        </div>
+      </div>
+    </div>
+    <h3>צמצום יחיד, כמה תוצאות</h3>
+    <p>להכללה של כלל AND יש תוצאה אחת. לצמצום יש כמה: כדי ש-<span class="ltr">&lt;?, red, ?&gt;</span> תדחה את small red triangle, אפשר לקבוע גודל אחר או צורה אחרת. מתקבלות ארבע היפותזות, לפי עמוד 30.</p>
+    <figure class="video" data-video="O2wYwFOMQ24">
+      <button type="button" class="video-play"><span class="tri" aria-hidden="true"></span><span><strong class="ltr">Candidate Elimination</strong><span class="by">Mahesh Huddar</span></span></button>
+      <figcaption>דוגמה פתורה נוספת, עם נתונים אחרים. <a href="https://www.youtube.com/watch?v=O2wYwFOMQ24" target="_blank" rel="noopener">פתיחה ב-YouTube</a></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="sec" id="use">
+  <h2>מה עושים עם Version Space</h2>
+  <p class="src">מצגת ML2, עמודים 33 ו-38 עד 43</p>
+  <div class="prose">
+    <h3>התכנסות</h3>
+    <p>עם דוגמאות בלי רעש, האלגוריתם יתכנס בסוף למושג הנכון אם הוא ב-H, או יגלה שהוא לא שם. הסימן הוא <span class="ltr">S=G</span>. התוצאה לא תלויה בסדר הדוגמאות, אבל זמן החישוב כן.</p>
+    <p>S קל לחישוב בכללי AND. G יכולה לגדול באופן מעריכי במספר הדוגמאות, במקרה הגרוע.</p>
+    <h3>לסווג לפני שהתכנסנו</h3>
+    <ul>
+      <li>כל S מקבלת את הדוגמה: חיובי בוודאות.</li>
+      <li>אף G לא מקבלת אותה: שלילי בוודאות.</li>
+      <li>אחרת: ההיפותזות מצביעות, ויחס הקולות הוא מידת הביטחון.</li>
+    </ul>
+    <h3>Active Learning</h3>
+    <p>הדוגמה הכי מועילה היא כזאת שחצי מההיפותזות מסווגות כחיובית. כל תשובה תמחק חצי, ואם תמיד יש שאילתה כזאת, מספיקות בערך <span class="ltr">log₂|VS|</span> שאלות.</p>
+    <p>אחרי big red circle (חיובי) ו-small red triangle (שלילי) נשארות 6 היפותזות. השאילתה big blue circle מתאימה בדיוק ל-3 מהן, ולכן היא אופטימלית.</p>
+    <h3>יותר משתי קטגוריות</h3>
+    <p>ב-<strong>One-vs-All</strong> מאמנים מסווג לכל קטגוריה מול כל השאר. דוגמה חדשה עלולה לקבל אפס קטגוריות או כמה, ואז בוחרים לפי מידת הביטחון. ב-<strong>All-Pairs</strong> מאמנים מסווג לכל זוג קטגוריות.</p>
+  </div>
+</section>
+
+<section class="sec" id="bias">
+  <h2>בלי Bias אין למידה</h2>
+  <p class="src">מצגת ML2, עמודים 8 ו-44 עד 51</p>
+  <div class="prose">
+    <p>אם מאפשרים כל פונקציה, כל דוגמה שלא ראינו יכולה להיות חיובית או שלילית באותה מידה. הלומד יכול רק לשנן. כדי להכליל חייבים להניח משהו מראש.</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">סוג</th><th scope="col">מה מוגבל</th><th scope="col">דוגמה</th></tr></thead>
+      <tbody>
+        <tr><td>Language Bias</td><td>מה אפשר לייצג</td><td>רק כללי AND</td></tr>
+        <tr><td>Search Bias</td><td>מה מעדיפים מבין הפתרונות</td><td>העדפת עץ קטן</td></tr>
+      </tbody>
+    </table></div>
+    <p>אפשר לסדר לומדים לפי כמות ההנחות: שינון פשוט מניח הכי פחות, אחריו Version Space שמסווג רק כשכל ההיפותזות מסכימות, ואחריו Find-S.</p>
+    <h3>No Free Lunch</h3>
+    <p>בממוצע על כל הבעיות האפשריות, אף אלגוריתם לא מכליל טוב יותר מאחר. אלגוריתם מצליח כשה-Bias שלו מתאים לבעיה. <strong>Occam's Razor</strong>, העדפת ההסבר הפשוט, הוא Bias כזה. המצגת מציינת שתפקידו ב-Machine Learning עדיין שנוי במחלוקת.</p>
+    <h3>Bias אחר לגמרי: Survivorship Bias</h3>
+    <p>במלחמת העולם השנייה ספרו חורי קליעים במטוסים שחזרו, ורצו לחזק את המקומות הפגועים. Abraham Wald הבין שצריך לחזק דווקא את המקומות בלי חורים, כמו המנוע: מטוסים שנפגעו שם לא חזרו. זו הטיה באיסוף הנתונים, ולא העדפה של אלגוריתם.</p>
+    <figure class="video" data-video="kFaoSM-wn4k">
+      <button type="button" class="video-play"><span class="tri" aria-hidden="true"></span><span><strong class="ltr">Why Does Supervised Learning Work?</strong><span class="by">Cornell CS 5787, Volodymyr Kuleshov</span></span></button>
+      <figcaption>הרקע להכללה. לא כולל את No Free Lunch. <a href="https://www.youtube.com/watch?v=kFaoSM-wn4k" target="_blank" rel="noopener">פתיחה ב-YouTube</a></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="sec" id="practice">
+  <h2>תרגול</h2>
+  <p class="src">השאלות והתרגילים הם תוספת לימודית ולא חלק מהמצגת</p>
+  <div class="prose">
+    <h3>תרגילים לפתרון ביד</h3>
+    <details class="ask"><summary>1. הריצו Find-S על: big red circle חיובי, big blue circle חיובי, small red circle שלילי.</summary><p>אחרי הראשונה: <span class="ltr">&lt;big, red, circle&gt;</span>. אחרי השנייה: <span class="ltr">&lt;big, ?, circle&gt;</span>. השלישית קטנה, ולכן נדחית, והתוצאה עקבית.</p></details>
+    <details class="ask"><summary>2. <span class="ltr">S={</span><span class="ltr">&lt;big, red, circle&gt;</span>}, <span class="ltr">G={</span><span class="ltr">&lt;big, ?, ?&gt;</span>, <span class="ltr">&lt;?, ?, circle&gt;</span>}. מגיעה דוגמה חיובית: big red square. מה S ו-G?</summary><p>S מוכללת ל-<span class="ltr">&lt;big, red, ?&gt;</span>. מ-G נמחקת <span class="ltr">&lt;?, ?, circle&gt;</span>, כי היא דוחה את הדוגמה. נשארת <span class="ltr">&lt;big, ?, ?&gt;</span>.</p></details>
+    <details class="ask"><summary>3. יש 5 Features, ולכל אחד 3 ערכים. כמה היפותזות AND שונות במשמעותן יש?</summary><p>לכל Feature יש 4 אפשרויות: 3 ערכים או ?. לכן 4 בחזקת 5 ועוד 1, כלומר 1,025.</p></details>
+
+    <h3>שאלות</h3>
+    <div id="quiz-list" class="wide"></div>
+    <p class="score" id="quiz-score" aria-live="polite"></p>
+    <button type="button" class="btn ghost" id="quiz-reset">ניקוי התשובות</button>
+
+    <h3>כרטיסיות</h3>
+    <div class="flash">
+      <button type="button" class="card" id="card" aria-live="polite"></button>
+      <div class="row">
+        <button type="button" class="btn" id="card-yes">ידעתי</button>
+        <button type="button" class="btn ghost" id="card-no">לחזור לזה</button>
+        <span class="muted" id="card-left"></span>
+      </div>
+    </div>
+  </div>
+</section>
+<nav class="next" aria-label="מעבר בין פרקים"><a class="btn ghost" href="intro.html">הקודם: מבוא</a><a class="btn" href="trees.html">הבא: Decision Trees</a></nav>
+</div>
+</div>
+</main>
+
+<footer class="colophon"><div class="wrap">
+  <p>אתר לימוד של סטודנט, לא אתר רשמי של הקורס. הפרק מבוסס על מצגת ML2 של ד"ר מיכל חלמיש, שהותאמה מחומרים של Raymond J. Mooney. ההסברים נוסחו מחדש, בעזרת Claude.</p>
+  <p><a href="../index.html">חזרה למפת הקורס</a></p>
+</div></footer>
+<script src="../assets/js/chapter.js"></script>
+<script src="../assets/js/version-space.js"></script>
+<script src="../assets/js/version-space-practice.js"></script>
+</body>
+</html>

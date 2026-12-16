@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Naive Bayes, אטלס למידת מכונה</title>
+<meta name="description" content="פרק אינטראקטיבי על Naive Bayes: Bayes Rule, PlayTennis, Smoothing וזיהוי ספרות.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%237cc4f5' d='M0 0h18l-6 32H0z'/%3E%3Cpath fill='%23ffc83d' d='M18 0h14v18l-17-2z'/%3E%3Cpath fill='%237fd8b0' d='M15 16l17 2v14H12z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/core.js"></script>
+</head>
+<body data-chapter="naive-bayes">
+<a class="skip" href="#bayes">דילוג לתוכן הפרק</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="../index.html">אטלס למידת מכונה</a>
+  <span class="spacer"></span>
+  <a class="hide-s" href="#practice">תרגול</a>
+  <button class="plain" type="button" data-theme-toggle>מצב כהה</button>
+</div></header>
+
+<main>
+<div class="ch-hero" style="background:var(--prob)"><div class="wrap">
+  <h1>Naive Bayes</h1>
+  <p>כל Feature נותן רמז, ומכפילים את כל הרמזים. בחרו את מזג האוויר ובדקו מאיפה מגיע כל מספר.</p>
+</div></div>
+
+<section class="lab" id="lab" aria-label="מעבדה"><div class="wrap lab-in">
+  <div>
+    <div id="nb-rows" class="chains" aria-live="polite"></div>
+    <p class="note" style="margin-top:14px">כל שבר הוא ספירה מתוך 14 הימים של PlayTennis. למשל, <span class="ltr">2/9</span> עבור Sunny: שני ימים שטופי שמש מתוך תשעת הימים שבהם שיחקו.</p>
+  </div>
+  <div class="controls">
+    <div id="nb-query" class="controls" style="gap:12px"></div>
+    <label class="check"><input type="checkbox" id="nb-smooth">Smoothing: להוסיף 1 לכל ספירה</label>
+    <div><p>החיזוי</p><p class="verdict" id="nb-verdict"></p></div>
+    <div class="votes" id="nb-votes"></div>
+    <p id="nb-say" class="say-2" aria-live="polite"></p>
+  </div>
+</div></section>
+
+<div class="wrap chapter">
+<nav class="toc" aria-label="חלקי הפרק">
+  <ol>
+    <li><a href="#bayes">Bayes Rule</a></li>
+    <li><a href="#naive">ההנחה הנאיבית</a></li>
+    <li><a href="#tennis">PlayTennis</a></li>
+    <li><a href="#train">אימון ו-Smoothing</a></li>
+    <li><a href="#digits">זיהוי ספרות</a></li>
+    <li><a href="#limits">מגבלות</a></li>
+    <li><a href="#practice">תרגול</a></li>
+  </ol>
+  <p class="muted" id="toc-count" style="margin-top:12px"></p>
+</nav>
+
+<div>
+<section class="sec" id="bayes">
+  <h2>להפוך את השאלה</h2>
+  <p class="src">מצגת ML4 (Naive Bayes), עמודים 2 עד 7</p>
+  <div class="prose">
+    <p>רוצים לחזות Class לפי Features: האם הודעה היא Spam, האם חולה במחלה, האם התמונה היא 5 או 6. השאלה היא מה ההסתברות של Y בהינתן X. <strong>Bayes Rule</strong> מחליף אותה בשאלה שקל יותר ללמוד: איך נראות דוגמאות מכל Class?</p>
+    <div class="formula"><math display="block"><mrow><mi>P</mi><mo stretchy="false">(</mo><mi>Y</mi><mo stretchy="false">&#x0007C;</mo><msub><mi>X</mi><mn>1</mn></msub><mo>&#x0002C;</mo><mo>&#x02026;</mo><mo>&#x0002C;</mo><msub><mi>X</mi><mi>n</mi></msub><mo stretchy="false">)</mo><mo>&#x0003D;</mo><mfrac><mrow><mi>P</mi><mo stretchy="false">(</mo><msub><mi>X</mi><mn>1</mn></msub><mo>&#x0002C;</mo><mo>&#x02026;</mo><mo>&#x0002C;</mo><msub><mi>X</mi><mi>n</mi></msub><mo stretchy="false">&#x0007C;</mo><mi>Y</mi><mo stretchy="false">)</mo><mspace width="0.167em" /><mi>P</mi><mo stretchy="false">(</mo><mi>Y</mi><mo stretchy="false">)</mo></mrow><mrow><mi>P</mi><mo stretchy="false">(</mo><msub><mi>X</mi><mn>1</mn></msub><mo>&#x0002C;</mo><mo>&#x02026;</mo><mo>&#x0002C;</mo><msub><mi>X</mi><mi>n</mi></msub><mo stretchy="false">)</mo></mrow></mfrac></mrow></math></div>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">רכיב</th><th scope="col">שם</th><th scope="col">משמעות</th></tr></thead>
+      <tbody>
+        <tr><td><span class="ltr">P(Y)</span></td><td>Prior</td><td>כמה ה-Class נפוצה</td></tr>
+        <tr><td><span class="ltr">P(X|Y)</span></td><td>Likelihood</td><td>כמה הדוגמה אופיינית ל-Class</td></tr>
+        <tr><td><span class="ltr">P(X)</span></td><td>Normalization</td><td>זהה לכל ה-Classes, ולכן לא נדרש כדי לבחור</td></tr>
+        <tr><td><span class="ltr">P(Y|X)</span></td><td>Posterior</td><td>מה שרוצים לדעת</td></tr>
+      </tbody>
+    </table></div>
+    <figure class="video" data-video="9wCnvr7Xw4E">
+      <button type="button" class="video-play"><span class="tri" aria-hidden="true"></span><span><strong class="ltr">Bayes' Theorem</strong><span class="by">StatQuest, Josh Starmer</span></span></button>
+      <figcaption>הנוסחה עצמה, באנגלית. <a href="https://www.youtube.com/watch?v=9wCnvr7Xw4E" target="_blank" rel="noopener">פתיחה ב-YouTube</a></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="sec" id="naive">
+  <h2>למה צריך הנחה נאיבית</h2>
+  <p class="src">מצגת ML4 (Naive Bayes), עמודים 8 עד 11 ו-18</p>
+  <div class="prose">
+    <p>תמונה של 30 על 30 פיקסלים בשחור-לבן היא 900 Features. כדי ללמוד את ההסתברות של כל תמונה אפשרית בכל Class צריך 2(2⁹⁰⁰−1) פרמטרים. אין לזה מספיק זיכרון, זמן או נתונים.</p>
+    <p>ההנחה הנאיבית: <strong>בהינתן ה-Class, ה-Features בלתי תלויים זה בזה.</strong> אז ה-Likelihood מתפרק למכפלה:</p>
+    <div class="formula"><math display="block"><mrow><mi>P</mi><mo stretchy="false">(</mo><msub><mi>X</mi><mn>1</mn></msub><mo>&#x0002C;</mo><mo>&#x02026;</mo><mo>&#x0002C;</mo><msub><mi>X</mi><mi>n</mi></msub><mo stretchy="false">&#x0007C;</mo><mi>Y</mi><mo stretchy="false">)</mo><mo>&#x0003D;</mo><munderover><mo>&#x0220F;</mo><mrow><mi>i</mi><mo>&#x0003D;</mo><mn>1</mn></mrow><mrow><mi>n</mi></mrow></munderover><mi>P</mi><mo stretchy="false">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo stretchy="false">&#x0007C;</mo><mi>Y</mi><mo stretchy="false">)</mo></mrow></math></div>
+    <div class="inset wide">
+      <h3 class="lab-title">כמה פרמטרים חוסכים</h3>
+      <p class="note">Features בינאריים ושתי Classes, לפי עמוד 11. הספירה היא של ה-Likelihood בלבד.</p>
+      <div class="lab-in">
+        <div class="tally" style="flex-wrap:wrap"><div><b id="par-full" style="overflow-wrap:anywhere"></b>בלי ההנחה</div><div><b id="par-nb"></b>עם ההנחה</div></div>
+        <div class="controls"><div class="range"><label for="par-n">מספר ה-Features, n</label><input type="range" id="par-n" min="10" max="900" step="10" value="10"><output id="par-n-out" for="par-n"></output></div>
+</div>
+      </div>
+    </div>
+    <figure class="video" data-video="p1yvm_enevw">
+      <button type="button" class="video-play"><span class="tri" aria-hidden="true"></span><span><strong class="ltr">Naive Bayes</strong><span class="by">Cornell CS 5787, Volodymyr Kuleshov</span></span></button>
+      <figcaption>ההנחה והמודל, באנגלית. <a href="https://www.youtube.com/watch?v=p1yvm_enevw" target="_blank" rel="noopener">פתיחה ב-YouTube</a></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="sec" id="tennis">
+  <h2>הדוגמה המלאה: PlayTennis</h2>
+  <p class="src">מצגת ML4 (Naive Bayes), עמודים 19 עד 23</p>
+  <div class="prose">
+    <p>יום חדש: Sunny, Cool, High, Strong. האם ישחקו? מתוך 14 ימים, ב-9 שיחקו וב-5 לא.</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col"></th><th scope="col">Yes</th><th scope="col">No</th></tr></thead>
+      <tbody>
+        <tr><td><span class="ltr">Outlook = Sunny</span></td><td><span class="ltr">2/9</span></td><td><span class="ltr">3/5</span></td></tr>
+        <tr><td><span class="ltr">Temperature = Cool</span></td><td><span class="ltr">3/9</span></td><td><span class="ltr">1/5</span></td></tr>
+        <tr><td><span class="ltr">Humidity = High</span></td><td><span class="ltr">3/9</span></td><td><span class="ltr">4/5</span></td></tr>
+        <tr><td><span class="ltr">Wind = Strong</span></td><td><span class="ltr">3/9</span></td><td><span class="ltr">3/5</span></td></tr>
+        <tr><td>Prior</td><td><span class="ltr">9/14</span></td><td><span class="ltr">5/14</span></td></tr>
+        <tr><td><strong>מכפלה</strong></td><td><strong>0.0053</strong></td><td><strong>0.0206</strong></td></tr>
+      </tbody>
+    </table></div>
+    <p>הציון של No גבוה יותר, ולכן החיזוי הוא <strong>No</strong>. המספרים אינם הסתברויות, כי לא חילקנו במכנה. כדי לקבל הסתברות מנרמלים:</p>
+    <div class="formula"><math display="block"><mrow><mi>P</mi><mo stretchy="false">(</mo><mi>N</mi><mi>o</mi><mo stretchy="false">&#x0007C;</mo><mi>X</mi><mo stretchy="false">)</mo><mo>&#x0003D;</mo><mfrac><mrow><mn>0.0206</mn></mrow><mrow><mn>0.0053</mn><mo>&#x0002B;</mo><mn>0.0206</mn></mrow></mfrac><mo>&#x02248;</mo><mn>0.795</mn></mrow></math></div>
+    <p>זו הדוגמה שפתוחה במעבדה. החליפו ל-Overcast וראו איך הציון של No מתאפס.</p>
+    <details class="ask"><summary>למה לא מספיק לבדוק מה קרה ביום זהה בעבר?</summary><p>אין ב-14 הימים יום עם הצירוף Sunny, Cool, High, Strong. יש 36 צירופים אפשריים, ורובם לא הופיעו. ההנחה הנאיבית מאפשרת לחבר מידע מימים שונים.</p></details>
+  </div>
+</section>
+
+<section class="sec" id="train">
+  <h2>אימון הוא ספירה</h2>
+  <p class="src">מצגת ML4 (Naive Bayes), עמודים 12 עד 15</p>
+  <div class="prose">
+    <ul>
+      <li>ה-Prior של Class: מספר הדוגמאות שלה, חלקי מספר כל הדוגמאות.</li>
+      <li>ההסתברות של ערך ב-Class: כמה דוגמאות של ה-Class קיבלו אותו, חלקי גודל ה-Class.</li>
+    </ul>
+    <p>זהו Maximum Likelihood Estimation. הבעיה היא ספירות של 0: ב-PlayTennis אין אף יום Overcast עם No, ולכן הציון של No יהיה 0 גם אם כל שאר הנתונים תומכים בו.</p>
+    <h3>Smoothing</h3>
+    <p>מוסיפים ספירות וירטואליות. כשמוסיפים 1 לכל ערך, ול-Feature יש m ערכים:</p>
+    <div class="formula"><math display="block"><mrow><mi>P</mi><mo stretchy="false">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>&#x0003D;</mo><mi>u</mi><mo stretchy="false">&#x0007C;</mo><mi>Y</mi><mo>&#x0003D;</mo><mi>v</mi><mo stretchy="false">)</mo><mo>&#x0003D;</mo><mfrac><mrow><mi>c</mi><mi>o</mi><mi>u</mi><mi>n</mi><mi>t</mi><mo>&#x0002B;</mo><mn>1</mn></mrow><mrow><msub><mi>N</mi><mi>v</mi></msub><mo>&#x0002B;</mo><mi>m</mi></mrow></mfrac></mrow></math></div>
+    <p>ל-Overcast עם No מתקבל <span class="ltr">1/8</span> במקום <span class="ltr">0/5</span>. לפי המצגת, זה שקול ל-Prior על הפרמטרים: MAP במקום MLE.</p>
+    <figure class="video" data-video="JGvT7QCdipQ">
+      <button type="button" class="video-play"><span class="tri" aria-hidden="true"></span><span><strong class="ltr">Naive Bayes (Learning)</strong><span class="by">Cornell CS 5787, Volodymyr Kuleshov</span></span></button>
+      <figcaption>למידת הפרמטרים, באנגלית. <a href="https://www.youtube.com/watch?v=JGvT7QCdipQ" target="_blank" rel="noopener">פתיחה ב-YouTube</a></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="sec" id="digits">
+  <h2>5 או 6?</h2>
+  <p class="src">מצגת ML4 (Naive Bayes), עמודים 4, 15 ו-16</p>
+  <div class="prose">
+    <p>בזיהוי ספרות, האימון הוא ממוצע: לכל פיקסל מחשבים באיזה חלק מה-5 הוא דולק, ובאיזה חלק מה-6.</p>
+    <div class="inset wide">
+      <h3 class="lab-title">ציירו ספרה</h3>
+      <p class="note">המודל אומן כאן בדפדפן על 200 ציורים מלאכותיים מכל ספרה, עם הזזות ורעש. אלה לא נתוני MNIST שבמצגת. לחצו או גררו כדי לצייר ולמחוק.</p>
+      <div class="lab-in">
+        <div class="digit-row">
+          <svg id="digit" class="board digit" viewBox="0 0 400 440" role="img" aria-label="לוח ציור"></svg>
+          <div class="means"><figure><svg id="mean-0" class="board" viewBox="0 0 200 220" role="img" aria-label="הממוצע של כל ה-5"></svg><figcaption>הממוצע של 5</figcaption></figure><figure><svg id="mean-1" class="board" viewBox="0 0 200 220" role="img" aria-label="הממוצע של כל ה-6"></svg><figcaption>הממוצע של 6</figcaption></figure></div>
+        </div>
+        <div class="controls">
+          <div aria-live="polite"><p>החיזוי</p><p class="verdict figure" id="digit-verdict"></p><p><span class="ltr" id="digit-p"></span></p><p class="note" id="digit-logs"></p></div>
+          <div class="row"><button type="button" class="btn ghost" id="digit-5">דוגמה של 5</button><button type="button" class="btn ghost" id="digit-6">דוגמה של 6</button><button type="button" class="btn ghost" id="digit-clear">ניקוי</button></div>
+          <p class="note">המודל חייב לבחור 5 או 6, גם אם ציירתם משהו אחר לגמרי. הוא גם בטוח בעצמו מאוד, כי הוא סופר פיקסלים שכנים כראיות נפרדות.</p>
+        </div>
+      </div>
+    </div>
+    <p>כשמכפילים 110 הסתברויות המספר קטן מאוד, ולכן בפועל מחברים לוגריתמים. הסדר בין ה-Classes לא משתנה.</p>
+  </div>
+</section>
+
+<section class="sec" id="limits">
+  <h2>מתי ההנחה נשברת</h2>
+  <p class="src">מצגת ML4 (Naive Bayes), עמודים 17 ו-24 עד 28</p>
+  <div class="prose">
+    <p>ב-XOR, התשובה נקבעת רק לפי השילוב של שני ה-Features:</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">X1</th><th scope="col">X2</th><th scope="col"><span class="ltr">Y = X1 XOR X2</span></th></tr></thead>
+      <tbody>
+        <tr><td>0</td><td>0</td><td>0</td></tr>
+        <tr><td>0</td><td>1</td><td>1</td></tr>
+        <tr><td>1</td><td>0</td><td>1</td></tr>
+        <tr><td>1</td><td>1</td><td>0</td></tr>
+      </tbody>
+    </table></div>
+    <p>לכל Feature בנפרד, 0 ו-1 נפוצים באותה מידה בשתי ה-Classes. כל הגורמים שווים, ו-Naive Bayes לא יכול להעדיף תשובה.</p>
+    <p>גם בפיקסלים ההנחה לא נכונה, כי פיקסל שחור נוטה להיות ליד פיקסל שחור. למעשה היא כמעט אף פעם לא נכונה, ולמרות זאת Naive Bayes עובד טוב במפתיע. כדי לבחור Class מספיק שהציון הנכון יהיה הגבוה ביותר, גם אם ההסתברות עצמה לא מדויקת.</p>
+    <h3>מתי להשתמש</h3>
+    <ul>
+      <li>קל לממש, מהיר, ומתאים להרבה Features.</li>
+      <li>מחזיר הסתברות ולא רק Class, ולכן אפשר לראות כמה המודל בטוח.</li>
+      <li>נקודת התחלה טובה, שאליה משווים אלגוריתמים מורכבים יותר.</li>
+    </ul>
+    <p>Naive Bayes הוא מקרה פרטי של <a href="bayes-nets.html">Bayesian Network</a>, שבה אפשר לתאר גם תלויות בין Features.</p>
+  </div>
+</section>
+
+<section class="sec" id="practice">
+  <h2>תרגול</h2>
+  <p class="src">השאלות והתרגילים הם תוספת לימודית ולא חלק מהמצגת</p>
+  <div class="prose">
+    <h3>תרגילים לפתרון ביד</h3>
+    <details class="ask"><summary>1. חשבו את הציונים ליום Rain, Mild, High, Strong.</summary><p>Yes: <span class="ltr">3/9 · 4/9 · 3/9 · 3/9 · 9/14 ≈ 0.0106</span>. No: <span class="ltr">2/5 · 2/5 · 4/5 · 3/5 · 5/14 ≈ 0.0274</span>. החיזוי הוא No, בהסתברות של כ-72%.</p></details>
+    <details class="ask"><summary>2. 3% מההודעות הן Spam. המילה "פרס" מופיעה ב-40% מה-Spam וב-1% מהשאר. הודעה מכילה "פרס". מה ההסתברות ל-Spam?</summary><p><span class="ltr">0.4 · 0.03 = 0.012</span>, ו-<span class="ltr">0.01 · 0.97 = 0.0097</span>. אחרי נרמול: 0.012 חלקי 0.0217, כ-55%.</p></details>
+    <details class="ask"><summary>3. ל-Class יש 8 דוגמאות, ול-Feature 4 ערכים. ערך אחד לא הופיע. מה ההסתברות שלו אחרי Smoothing של 1?</summary><p><span class="ltr">(0 + 1) / (8 + 4) = 1/12</span>.</p></details>
+
+    <h3>שאלות</h3>
+    <div id="quiz-list" class="wide"></div>
+    <p class="score" id="quiz-score" aria-live="polite"></p>
+    <button type="button" class="btn ghost" id="quiz-reset">ניקוי התשובות</button>
+
+    <h3>כרטיסיות</h3>
+    <div class="flash">
+      <button type="button" class="card" id="card" aria-live="polite"></button>
+      <div class="row">
+        <button type="button" class="btn" id="card-yes">ידעתי</button>
+        <button type="button" class="btn ghost" id="card-no">לחזור לזה</button>
+        <span class="muted" id="card-left"></span>
+      </div>
+    </div>
+  </div>
+</section>
+<nav class="next" aria-label="מעבר בין פרקים"><a class="btn ghost" href="trees.html">הקודם: Decision Trees</a><a class="btn" href="bayes-nets.html">הבא: Bayesian Networks</a></nav>
+</div>
+</div>
+</main>
+
+<footer class="colophon"><div class="wrap">
+  <p>אתר לימוד של סטודנט, לא אתר רשמי של הקורס. הפרק מבוסס על מצגת ML4 של ד"ר מיכל חלמיש, שהותאמה מחומרים של Jonathan Huang, I. H. Witten, E. Frank, Jeremy Wyatt ואחרים. ההסברים נוסחו מחדש, בעזרת Claude.</p>
+  <p><a href="../index.html">חזרה למפת הקורס</a></p>
+</div></footer>
+<script src="../assets/js/chapter.js"></script>
+<script src="../assets/js/tennis.js"></script>
+<script src="../assets/js/naive-bayes.js"></script>
+<script src="../assets/js/naive-bayes-practice.js"></script>
+</body>
+</html>

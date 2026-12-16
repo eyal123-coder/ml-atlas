@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DBSCAN, אטלס למידת מכונה</title>
+<meta name="description" content="פרק אינטראקטיבי על מגבלות K-Means ועל DBSCAN: Core, Border, Noise ובחירת Eps.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%237cc4f5' d='M0 0h18l-6 32H0z'/%3E%3Cpath fill='%23ffc83d' d='M18 0h14v18l-17-2z'/%3E%3Cpath fill='%237fd8b0' d='M15 16l17 2v14H12z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/core.js"></script>
+</head>
+<body data-chapter="dbscan">
+<a class="skip" href="#limits">דילוג לתוכן הפרק</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="../index.html">אטלס למידת מכונה</a>
+  <span class="spacer"></span>
+  <a class="hide-s" href="#practice">תרגול</a>
+  <button class="plain" type="button" data-theme-toggle>מצב כהה</button>
+</div></header>
+
+<main>
+<div class="ch-hero" style="background:var(--clust)"><div class="wrap">
+  <h1>DBSCAN</h1>
+  <p>קבוצה היא אזור צפוף, לא מעגל סביב מרכז. שנו את הרדיוס, והשוו ל-K-Means על אותם נתונים.</p>
+</div></div>
+
+<section class="lab" id="lab" aria-label="מעבדה"><div class="wrap lab-in">
+  <div>
+    <div id="db-plane"></div>
+    <p id="db-say" class="say-2" aria-live="polite" style="margin-top:12px"></p>
+    <p class="note">עיגול מלא: Core. טבעת: Border. איקס: Noise. לחצו על נקודה כדי לראות את השכנים שלה.</p>
+  </div>
+  <div class="controls">
+    <div class="range"><label for="db-eps">הרדיוס, Eps</label><input type="range" id="db-eps" min="0.15" max="2" step="0.05" value="0.6"><output id="db-eps-out" for="db-eps"></output></div>
+<div class="range"><label for="db-min">MinPts</label><input type="range" id="db-min" min="2" max="12" step="1" value="4"><output id="db-min-out" for="db-min"></output></div>
+<div class="row"><label for="db-set" class="ctl-label" style="margin:0">נתונים</label><select id="db-set"><option value="moons">שני סהרונים</option><option value="rings">טבעת ומרכז</option><option value="noisy">קבוצות ורעש</option><option value="sizes">גדלים שונים</option><option value="density">צפיפויות שונות</option></select></div>
+<fieldset class="seg"><legend>אלגוריתם</legend><div class="opts"><label><input type="radio" name="db-view" value="db" checked><span>DBSCAN</span></label><label><input type="radio" name="db-view" value="km"><span>K-Means</span></label></div></fieldset>
+
+    <div class="tally"><div><b id="db-clusters"></b>קבוצות</div><div><b id="db-core"></b>Core</div><div><b id="db-border"></b>Border</div><div><b id="db-noise"></b>Noise</div></div>
+  </div>
+</div></section>
+
+<div class="wrap chapter">
+<nav class="toc" aria-label="חלקי הפרק">
+  <ol>
+    <li><a href="#limits">מגבלות K-Means</a></li>
+    <li><a href="#points">סוגי נקודות</a></li>
+    <li><a href="#algo">האלגוריתם</a></li>
+    <li><a href="#params">בחירת פרמטרים</a></li>
+    <li><a href="#compare">השוואה</a></li>
+    <li><a href="#practice">תרגול</a></li>
+  </ol>
+  <p class="muted" id="toc-count" style="margin-top:12px"></p>
+</nav>
+
+<div>
+<section class="sec" id="limits">
+  <h2>איפה K-Means נכשל</h2>
+  <p class="src">מצגת ML5 (חלק 2), עמודים 1 עד 7</p>
+  <div class="prose">
+    <p>K-Means משייך כל נקודה למרכז הקרוב, ולכן הגבולות בין הקבוצות הם קווים ישרים. זה עובד טוב כשהקבוצות עגולות ודומות. המצגת מציגה ארבע בעיות:</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">הבעיה</th><th scope="col">מה קורה</th><th scope="col">לנסות במעבדה</th></tr></thead>
+      <tbody>
+        <tr><td>גדלים שונים</td><td>קבוצה גדולה מתחלקת, וקטנות מתאחדות</td><td>"גדלים שונים", K-Means</td></tr>
+        <tr><td>צפיפויות שונות</td><td>הקבוצה הדלילה נחתכת</td><td>"צפיפויות שונות", K-Means</td></tr>
+        <tr><td>צורה לא עגולה</td><td>הגבול חוצה את שתי הקבוצות</td><td>"שני סהרונים", K-Means</td></tr>
+        <tr><td>חריגים</td><td>נקודה רחוקה מושכת את המרכז אליה</td><td>"קבוצות ורעש", K-Means</td></tr>
+      </tbody>
+    </table></div>
+    <p>פתרון אחד הוא להריץ K-Means עם הרבה קבוצות קטנות. כל אחת היא חלק מקבוצה אמיתית, ואחר כך צריך לחבר אותן.</p>
+  </div>
+</section>
+
+<section class="sec" id="points">
+  <h2>שלושה סוגי נקודות</h2>
+  <p class="src">מצגת ML5 (חלק 2), עמודים 8 עד 11</p>
+  <div class="prose">
+    <p>DBSCAN מחפש אזורים צפופים. הצפיפות של נקודה היא מספר הנקודות ברדיוס <strong>Eps</strong> סביבה, ו-<strong>MinPts</strong> הוא הסף.</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">סוג</th><th scope="col">תנאי</th></tr></thead>
+      <tbody>
+        <tr><td>Core</td><td>לפחות MinPts נקודות ברדיוס</td></tr>
+        <tr><td>Border</td><td>פחות מ-MinPts, אבל בתוך הרדיוס של נקודת Core</td></tr>
+        <tr><td>Noise</td><td>לא Core ולא Border</td></tr>
+      </tbody>
+    </table></div>
+    <p>הבהרה: במצגת Core מוגדרת כ"יותר מ-MinPts". כאן הסף הוא "לפחות MinPts", כולל הנקודה עצמה, כמו ב-scikit-learn. במבחן היצמדו להגדרה שנתונה בשאלה.</p>
+  </div>
+</section>
+
+<section class="sec" id="algo">
+  <h2>איך קבוצה גדלה</h2>
+  <p class="src">מצגת ML5 (חלק 2), עמודים 10 עד 12</p>
+  <div class="prose">
+    <ol>
+      <li>מסמנים כל נקודה כ-Core, Border או Noise, ומוציאים את הרעש.</li>
+      <li>מתחילים מנקודת Core שעוד לא שויכה, ופותחים קבוצה חדשה.</li>
+      <li>מצרפים את כל הנקודות ברדיוס שלה.</li>
+      <li>מכל נקודת Core שצורפה ממשיכים להתרחב. נקודת Border מצטרפת, אבל לא ממשיכה הלאה.</li>
+      <li>כשאין לאן להתרחב, עוברים לנקודת ה-Core הבאה.</li>
+    </ol>
+    <p>לכן קבוצה יכולה להתפתל לכל צורה, כל עוד יש רצף של נקודות Core קרובות. מספר הקבוצות יוצא מהנתונים, ולא נקבע מראש.</p>
+    <details class="ask"><summary>נקודת Border קרובה לשתי קבוצות. לאיזו היא שייכת?</summary><p>לראשונה שהגיעה אליה. זה המקום היחיד שבו הסדר משנה. נקודות Core ורעש יוצאות אותו דבר בכל סדר.</p></details>
+    <figure class="video" data-video="RDZUdRSDOok">
+      <button type="button" class="video-play"><span class="tri" aria-hidden="true"></span><span><strong class="ltr">Clustering with DBSCAN</strong><span class="by">StatQuest, Josh Starmer</span></span></button>
+      <figcaption>השלבים והפרמטרים, באנגלית. <a href="https://www.youtube.com/watch?v=RDZUdRSDOok" target="_blank" rel="noopener">פתיחה ב-YouTube</a></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="sec" id="params">
+  <h2>לבחור Eps ו-MinPts</h2>
+  <p class="src">מצגת ML5 (חלק 2), עמודים 13 עד 14</p>
+  <div class="prose">
+    <p>לנקודות בתוך קבוצה יש מרחק דומה לשכן ה-k שלהן. אצל רעש המרחק הזה גדול יותר. ממיינים את המרחקים ומחפשים את המקום שבו הגרף מתחיל לעלות בחדות.</p>
+    <div class="inset wide">
+      <h3 class="lab-title">המרחק לשכן ה-k</h3>
+      <p class="note">הגרף שייך לנתונים ול-MinPts שבחרתם במעבדה למעלה, עם <span class="ltr">k=MinPts−1</span>, כי כאן הנקודה סופרת גם את עצמה. הקו מסמן את ה-Eps הנוכחי.</p>
+      <div class="lab-in">
+        <svg class="chart" id="kd-chart" role="img" aria-label="מרחקים ממוינים לשכן ה-k"></svg>
+        <p id="kd-say" aria-live="polite"></p>
+      </div>
+    </div>
+    <h3>מתי זה לא מספיק</h3>
+    <p>ב"צפיפויות שונות" אין Eps אחד טוב. רדיוס קטן מפריד בין שתי הקבוצות הצפופות והופך את הדלילה לרעש. רדיוס גדול מציל את הדלילה ומאחד את הצפופות. גם בממד גבוה קשה להגדיר צפיפות, כי המרחקים בין כל הנקודות נעשים דומים.</p>
+  </div>
+</section>
+
+<section class="sec" id="compare">
+  <h2>מה לבחור</h2>
+  <p class="src">סיכום של מצגות ML5</p>
+  <div class="prose">
+    <div class="tbl"><table>
+      <thead><tr><th scope="col"></th><th scope="col">K-Means</th><th scope="col">DBSCAN</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">צריך לקבוע מראש</th><td>K</td><td>Eps ו-MinPts</td></tr>
+        <tr><th scope="row">צורת הקבוצות</th><td>עגולות בערך</td><td>כל צורה</td></tr>
+        <tr><th scope="row">רעש</th><td>משויך בכוח לקבוצה</td><td>מסומן בנפרד</td></tr>
+        <tr><th scope="row">צפיפויות שונות</th><td>מתקשה</td><td>מתקשה</td></tr>
+        <tr><th scope="row">תלוי בהתחלה אקראית</th><td>כן</td><td>לא</td></tr>
+        <tr><th scope="row">דוגמה חדשה</th><td>משייכים למרכז הקרוב</td><td>אין כלל מובנה</td></tr>
+      </tbody>
+    </table></div>
+    <p>שניהם נותנים שיוך מוחלט: נקודה שייכת לקבוצה או לא. בפרק הבא, <a href="em.html">EM</a>, נקודה יכולה להשתייך לכמה קבוצות בהסתברויות שונות.</p>
+  </div>
+</section>
+
+<section class="sec" id="practice">
+  <h2>תרגול</h2>
+  <p class="src">השאלות והתרגילים הם תוספת לימודית ולא חלק מהמצגת</p>
+  <div class="prose">
+    <h3>תרגילים לפתרון ביד</h3>
+    <details class="ask"><summary>1. על ישר: 1, 2, 3, 7, 8, 20. <span class="ltr">Eps=1.5</span> ו-<span class="ltr">MinPts=3</span>, כולל הנקודה עצמה. סווגו כל נקודה.</summary><p>2 היא Core, כי ברדיוס שלה 1, 2 ו-3. 1 ו-3 הן Border. ל-7 ול-8 יש רק שתי נקודות ואין לידן Core, ולכן הן Noise. גם 20 היא Noise.</p></details>
+    <details class="ask"><summary>2. מה ישתנה אם <span class="ltr">MinPts=2</span>?</summary><p>1, 2 ו-3 יהיו Core בקבוצה אחת. 7 ו-8 יהיו Core בקבוצה שנייה. 20 תישאר Noise.</p></details>
+    <details class="ask"><summary>3. הרצתם DBSCAN וקיבלתם קבוצה אחת עם כל הנקודות. מה לנסות?</summary><p>להקטין את Eps או להגדיל את MinPts. כדאי להתחיל מגרף המרחק לשכן ה-k.</p></details>
+
+    <h3>שאלות</h3>
+    <div id="quiz-list" class="wide"></div>
+    <p class="score" id="quiz-score" aria-live="polite"></p>
+    <button type="button" class="btn ghost" id="quiz-reset">ניקוי התשובות</button>
+
+    <h3>כרטיסיות</h3>
+    <div class="flash">
+      <button type="button" class="card" id="card" aria-live="polite"></button>
+      <div class="row">
+        <button type="button" class="btn" id="card-yes">ידעתי</button>
+        <button type="button" class="btn ghost" id="card-no">לחזור לזה</button>
+        <span class="muted" id="card-left"></span>
+      </div>
+    </div>
+  </div>
+</section>
+<nav class="next" aria-label="מעבר בין פרקים"><a class="btn ghost" href="kmeans.html">הקודם: Clustering</a><a class="btn" href="em.html">הבא: EM</a></nav>
+</div>
+</div>
+</main>
+
+<footer class="colophon"><div class="wrap">
+  <p>אתר לימוד של סטודנט, לא אתר רשמי של הקורס. הפרק מבוסס על מצגת ML5 של ד"ר מיכל חלמיש, שהותאמה מחומרים של Raymond J. Mooney. ההסברים נוסחו מחדש, בעזרת Claude.</p>
+  <p><a href="../index.html">חזרה למפת הקורס</a></p>
+</div></footer>
+<script src="../assets/js/chapter.js"></script>
+<script src="../assets/js/plane.js"></script>
+<script src="../assets/js/cluster-data.js"></script>
+<script src="../assets/js/kmeans-core.js"></script>
+<script src="../assets/js/dbscan.js"></script>
+<script src="../assets/js/dbscan-practice.js"></script>
+</body>
+</html>

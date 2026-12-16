@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EM, אטלס למידת מכונה</title>
+<meta name="description" content="פרק אינטראקטיבי על Soft Clustering ו-Expectation Maximization.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%237cc4f5' d='M0 0h18l-6 32H0z'/%3E%3Cpath fill='%23ffc83d' d='M18 0h14v18l-17-2z'/%3E%3Cpath fill='%237fd8b0' d='M15 16l17 2v14H12z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/core.js"></script>
+</head>
+<body data-chapter="em">
+<a class="skip" href="#soft">דילוג לתוכן הפרק</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="../index.html">אטלס למידת מכונה</a>
+  <span class="spacer"></span>
+  <a class="hide-s" href="#practice">תרגול</a>
+  <button class="plain" type="button" data-theme-toggle>מצב כהה</button>
+</div></header>
+
+<main>
+<div class="ch-hero" style="background:var(--clust)"><div class="wrap">
+  <h1>Soft Clustering ו-EM</h1>
+  <p>נקודה יכולה להשתייך לשתי קבוצות בו-זמנית. לחצו על E ועל M לסירוגין, ושתי ההתפלגויות ימצאו את הנתונים.</p>
+</div></div>
+
+<section class="lab" id="lab" aria-label="מעבדה"><div class="wrap lab-in">
+  <div>
+    <svg id="mix" class="board" viewBox="0 0 1000 570" role="img" aria-label="נתונים ושתי התפלגויות נורמליות"></svg>
+    <p id="mix-say" class="say-2" aria-live="polite" style="margin-top:12px"></p>
+    <p class="note">הקו העבה הוא סכום שתי ההתפלגויות. לחצו על נקודה כדי לראות את ההסתברויות שלה.</p>
+  </div>
+  <div class="controls">
+    <div class="row"><button type="button" class="btn" id="mix-step">E-step</button><button type="button" class="btn ghost" id="mix-play">הפעלה</button><button type="button" class="btn ghost" id="mix-new">ניחוש אחר</button></div>
+    <table class="near-list"><thead><tr><th scope="col">קבוצה</th><th scope="col">ממוצע</th><th scope="col">סטיית תקן</th><th scope="col">משקל</th></tr></thead><tbody id="mix-body"></tbody></table>
+    <p id="mix-pick" style="min-height:3.6em"></p>
+    <div class="tally"><div><b id="mix-round"></b>איטרציות</div></div>
+    <p class="ctl-label">Log-likelihood: כמה המודל מסביר את הנתונים</p>
+    <svg class="chart" id="mix-chart" role="img" aria-label="Log-likelihood לפי איטרציה"></svg>
+  </div>
+</div></section>
+
+<div class="wrap chapter">
+<nav class="toc" aria-label="חלקי הפרק">
+  <ol>
+    <li><a href="#soft">שיוך רך</a></li>
+    <li><a href="#em">E-step ו-M-step</a></li>
+    <li><a href="#counts">ספירות משוקללות</a></li>
+    <li><a href="#semi">Semi-Supervised</a></li>
+    <li><a href="#eval">הערכה</a></li>
+    <li><a href="#practice">תרגול</a></li>
+  </ol>
+  <p class="muted" id="toc-count" style="margin-top:12px"></p>
+</nav>
+
+<div>
+<section class="sec" id="soft">
+  <h2>להשתייך לשתי קבוצות</h2>
+  <p class="src">מצגת ML6, עמודים 2</p>
+  <div class="prose">
+    <p>ב-<a href="kmeans.html">K-Means</a> וב-<a href="dbscan.html">DBSCAN</a> השיוך הוא Hard: כל נקודה בקבוצה אחת. נקודה באמצע בין שתי קבוצות מקבלת החלטה חדה, שמסתירה את אי-הוודאות.</p>
+    <p>ב-<strong>Soft Clustering</strong> כל דוגמה מקבלת הסתברות לכל קבוצה, והסכום הוא 1. אפשר לומר "70% לקבוצה הזאת, 30% לאחרת".</p>
+    <figure class="video" data-video="yTVihG6vhiE">
+      <button type="button" class="video-play"><span class="tri" aria-hidden="true"></span><span><strong class="ltr">Gaussian Mixture Models</strong><span class="by">Cornell CS 5787, Volodymyr Kuleshov</span></span></button>
+      <figcaption>המודל שבמעבדה, באנגלית. במצגת הדוגמה היא Naive Bayes. <a href="https://www.youtube.com/watch?v=yTVihG6vhiE" target="_blank" rel="noopener">פתיחה ב-YouTube</a></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="sec" id="em">
+  <h2>ביצה ותרנגולת</h2>
+  <p class="src">מצגת ML6, עמודים 3 עד 9</p>
+  <div class="prose">
+    <p>אם היינו יודעים לאיזו קבוצה כל נקודה שייכת, היה קל לחשב את הממוצע ואת סטיית התקן של כל קבוצה. אם היינו יודעים את הממוצעים ואת סטיות התקן, היה קל לשייך כל נקודה. אנחנו לא יודעים אף אחד מהם. EM מתחיל מניחוש ומתקן לסירוגין:</p>
+    <ol>
+      <li><strong>E-step:</strong> לפי המודל הנוכחי, מחשבים לכל דוגמה את ההסתברות לכל קבוצה.</li>
+      <li><strong>M-step:</strong> לפי ההסתברויות, מאמנים את המודל מחדש.</li>
+      <li>חוזרים עד שההסתברויות כמעט לא משתנות.</li>
+    </ol>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col"></th><th scope="col">K-Means</th><th scope="col">EM</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">שלב ראשון</th><td>משייכים למרכז הקרוב</td><td>מחשבים הסתברות לכל קבוצה</td></tr>
+        <tr><th scope="row">שלב שני</th><td>ממוצע הנקודות בקבוצה</td><td>ממוצע משוקלל של כל הנקודות</td></tr>
+        <tr><th scope="row">מה משתפר</th><td>SSE יורד</td><td>Likelihood עולה</td></tr>
+        <tr><th scope="row">מה מובטח</th><td>מינימום מקומי</td><td>מקסימום מקומי, בדרך כלל</td></tr>
+      </tbody>
+    </table></div>
+    <p>בגרף שבמעבדה ה-Likelihood אף פעם לא יורד. אפשר להתחיל במצגת גם מתיוג אקראי של הדוגמאות, ולא מניחוש של פרמטרים. אחרי סיבוב אחד זה אותו תהליך.</p>
+    <details class="ask"><summary>הנתונים במעבדה נוצרו מממוצעים 2 ו-7. למה התוצאה לא בדיוק 2 ו-7?</summary><p>יש רק 150 נקודות, והמדגם שונה מעט מההתפלגות האמיתית. EM מוצא את הפרמטרים שמסבירים את הנתונים שראה.</p></details>
+    <figure class="video" data-video="wG-TZN2TwzQ">
+      <button type="button" class="video-play"><span class="tri" aria-hidden="true"></span><span><strong class="ltr">Expectation Maximization</strong><span class="by">Cornell CS 5787, Volodymyr Kuleshov</span></span></button>
+      <figcaption>האלגוריתם, באנגלית. <a href="https://www.youtube.com/watch?v=wG-TZN2TwzQ" target="_blank" rel="noopener">פתיחה ב-YouTube</a></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="sec" id="counts">
+  <h2>לספור חצאי דוגמאות</h2>
+  <p class="src">מצגת ML6, עמודים 10 עד 11</p>
+  <div class="prose">
+    <p>ב-Naive Bayes אימון הוא ספירה. כשה-Label רך, כל דוגמה נספרת לפי ההסתברות שלה. אם <span class="ltr">P(c<sub>1</sub>|E)=0.8</span> ו-<span class="ltr">P(c<sub>2</sub>|E)=0.2</span>, כל מילה במסמך E מוסיפה 0.8 לספירות של c<sub>1</sub> ו-0.2 לספירות של c<sub>2</sub>.</p>
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">מסמך</th><th scope="col">המילה "game"</th><th scope="col">P(c1|E)</th><th scope="col">תרומה ל-c1</th><th scope="col">תרומה ל-c2</th></tr></thead>
+      <tbody>
+        <tr><td>E1</td><td>פעמיים</td><td>0.8</td><td>1.6</td><td>0.4</td></tr>
+        <tr><td>E2</td><td>פעם אחת</td><td>0.1</td><td>0.1</td><td>0.9</td></tr>
+        <tr><td><strong>סה"כ</strong></td><td>3</td><td></td><td><strong>1.7</strong></td><td><strong>1.3</strong></td></tr>
+      </tbody>
+    </table></div>
+    <p>הטבלה היא הרחבה. שאר האימון זהה ל-<a href="naive-bayes.html#train">Naive Bayes רגיל</a>, כולל Smoothing.</p>
+  </div>
+</section>
+
+<section class="sec" id="semi">
+  <h2>מעט תיוגים, הרבה טקסט</h2>
+  <p class="src">מצגת ML6, עמודים 12 עד 19</p>
+  <div class="prose">
+    <p>תיוג עולה כסף, וטקסט בלי תיוג זמין בשפע. ב-<strong>Semi-Supervised EM</strong> מתחילים ממודל שאומן על הדוגמאות המתויגות, ומשתמשים בו כדי לתייג את השאר באופן רך. ה-Labels שאדם נתן קפואים, ורק האחרים משתנים.</p>
+    <div class="inset wide">
+      <h3 class="lab-title">איך לומדים מילה שלא תויגה</h3>
+      <p class="note">הרעיון מעמוד 19, עם נתונים שהומצאו להמחשה: 4 מסמכים מתויגים ו-13 לא מתויגים. Catholic ו-Baptist מופיעות יחד במסמכים לא מתויגים.</p>
+      <div class="lab-in">
+        <div>
+          <div class="tbl"><table class="num"><thead><tr><th scope="col">מילה</th><th scope="col">P(מילה | Christian)</th><th scope="col">P(מילה | Sport)</th></tr></thead><tbody id="txt-body"></tbody></table></div>
+          <p id="txt-say" class="say-2" aria-live="polite" style="margin-top:14px"></p>
+          <div class="row"><button type="button" class="btn" id="txt-step">איטרציה אחת</button><button type="button" class="btn ghost" id="txt-reset">איפוס</button></div>
+        </div>
+        <div class="controls">
+          <div class="tally"><div><b id="txt-p"></b>ההסתברות שמסמך עם Baptist בלבד הוא Christian</div></div>
+          <svg class="chart" id="txt-chart" role="img" aria-label="ההסתברות לפי איטרציה"></svg>
+        </div>
+      </div>
+    </div>
+    <h3>מה הראה הניסוי</h3>
+    <p>בסיווג הודעות מ-20 קבוצות דיון, עם 40 הודעות מתויגות בלבד הדיוק היה 27%. כשהוסיפו 10,000 הודעות לא מתויגות הוא עלה ל-43%.</p>
+    <h3>מתי זה לא עובד</h3>
+    <ul>
+      <li>עם הרבה נתונים מתויגים, הנתונים הלא מתויגים יכולים דווקא להוריד את הדיוק. אפשר לתת משקל גבוה יותר לדוגמאות המתויגות.</li>
+      <li>הקבוצות הטבעיות בנתונים צריכות להתאים לקטגוריות שרוצים. בתיוג חלקי דיבר באנגלית זה נכשל.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="sec" id="eval">
+  <h2>איך יודעים שהקבוצות טובות</h2>
+  <p class="src">מצגת ML6, עמודים 20 עד 21</p>
+  <div class="prose">
+    <div class="tbl"><table>
+      <thead><tr><th scope="col">סוג</th><th scope="col">לפי מה</th><th scope="col">דוגמה</th></tr></thead>
+      <tbody>
+        <tr><td>Internal</td><td>הנתונים עצמם</td><td>SSE, או כמה המודל ההסתברותי מסביר את הנתונים</td></tr>
+        <tr><td>External</td><td>Labels ידועים</td><td>השוואה לקטגוריות אמיתיות במאגר בדיקה</td></tr>
+      </tbody>
+    </table></div>
+    <p>נושאים להמשך שהמצגת מזכירה: התכנסות מהירה יותר, קבוצות חופפות, שילוב של כמה חלוקות, ושיטות Semi-Supervised אחרות כמו Co-training ו-Transductive SVM. אפשר גם לתת אילוצים במקום Labels: שתי דוגמאות שחייבות להיות יחד (must-link) או בנפרד (cannot-link).</p>
+  </div>
+</section>
+
+<section class="sec" id="practice">
+  <h2>תרגול</h2>
+  <p class="src">השאלות והתרגילים הם תוספת לימודית ולא חלק מהמצגת</p>
+  <div class="prose">
+    <h3>תרגילים לפתרון ביד</h3>
+    <details class="ask"><summary>1. שלוש נקודות: 1, 2, 6. ההסתברויות לקבוצה A הן 1, 0.5 ו-0. מה הממוצע החדש של A?</summary><p><span class="ltr">(1·1 + 0.5·2 + 0·6)</span> חלקי <span class="ltr">(1 + 0.5 + 0) = 2/1.5</span>, כ-1.333.</p></details>
+    <details class="ask"><summary>2. מה הממוצע החדש של B באותם נתונים?</summary><p>ההסתברויות ל-B הן 0, 0.5 ו-1. <span class="ltr">(0.5·2 + 1·6) / 1.5 = 7/1.5</span>, כ-4.667.</p></details>
+    <details class="ask"><summary>3. ומה המשקל של A?</summary><p>סכום ההסתברויות חלקי מספר הנקודות: <span class="ltr">1.5/3 = 0.5</span>.</p></details>
+
+    <h3>שאלות</h3>
+    <div id="quiz-list" class="wide"></div>
+    <p class="score" id="quiz-score" aria-live="polite"></p>
+    <button type="button" class="btn ghost" id="quiz-reset">ניקוי התשובות</button>
+
+    <h3>כרטיסיות</h3>
+    <div class="flash">
+      <button type="button" class="card" id="card" aria-live="polite"></button>
+      <div class="row">
+        <button type="button" class="btn" id="card-yes">ידעתי</button>
+        <button type="button" class="btn ghost" id="card-no">לחזור לזה</button>
+        <span class="muted" id="card-left"></span>
+      </div>
+    </div>
+  </div>
+</section>
+<nav class="next" aria-label="מעבר בין פרקים"><a class="btn ghost" href="dbscan.html">הקודם: DBSCAN</a><a class="btn" href="knn.html">הבא: kNN</a></nav>
+</div>
+</div>
+</main>
+
+<footer class="colophon"><div class="wrap">
+  <p>אתר לימוד של סטודנט, לא אתר רשמי של הקורס. הפרק מבוסס על מצגת ML6 של ד"ר מיכל חלמיש, שהותאמה מחומרים של Raymond J. Mooney. ההסברים נוסחו מחדש, בעזרת Claude.</p>
+  <p><a href="../index.html">חזרה למפת הקורס</a></p>
+</div></footer>
+<script src="../assets/js/chapter.js"></script>
+<script src="../assets/js/em.js"></script>
+<script src="../assets/js/em-practice.js"></script>
+</body>
+</html>
